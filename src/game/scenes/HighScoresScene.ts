@@ -22,7 +22,7 @@ export class HighScoresScene extends Phaser.Scene {
     bg.setDisplaySize(GAME_W, GAME_H);
 
     const backBtn = this.add.image(28, 30, 'ctrl_btnBack').setScale(0.75).setInteractive({ useHandCursor: true });
-    backBtn.on('pointerup', () => {
+    backBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.scene.start('MenuScene');
     });

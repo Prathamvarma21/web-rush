@@ -15,10 +15,14 @@ export class TouchControls {
   private readonly container: Phaser.GameObjects.Container;
   private controlMode: ControlMode;
   private oneTouchPointers = new Map<number, 'jump' | 'web'>();
+  private enabled = true;
 
   private prevJump = false;
   private prevWeb = false;
   private pendingJump = false;
+  private readonly onPauseCb: () => void;
+  private onPointerDownCb?: (p: Phaser.Input.Pointer) => void;
+  private onPointerSyncCb?: () => void;
 
   private keys!: {
     left: Phaser.Input.Keyboard.Key;
@@ -36,6 +40,7 @@ export class TouchControls {
   constructor(scene: Phaser.Scene, mode: ControlMode, onPause: () => void) {
     this.scene = scene;
     this.controlMode = mode;
+    this.onPauseCb = onPause;
     this.container = scene.add.container(0, 0).setScrollFactor(0).setDepth(90);
 
     // Ensure multi-touch support (up to 4 simultaneous fingers)
@@ -55,7 +60,7 @@ export class TouchControls {
         shift: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
         esc: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC),
       };
-      this.keys.esc.on('down', onPause);
+      this.keys.esc.on('down', this.onPauseCb);
     }
 
     this.buildTouchLayout();
@@ -82,6 +87,7 @@ export class TouchControls {
         .image(x, y, texKey)
         .setScale(scale)
         .setAlpha(0.74)
+        .setScrollFactor(0)
         .setInteractive({ useHandCursor: false });
       const btn: TouchButton = { sprite, action, activePointers: new Set() };
       this.buttons.push(btn);
@@ -99,6 +105,7 @@ export class TouchControls {
 
   private bindPointerTracking(): void {
     const syncButtons = () => {
+      if (!this.enabled) return;
       const pointers = this.scene.input.manager.pointers;
       if (this.controlMode === 'onetouch') {
         this.oneTouchPointers.clear();
@@ -131,14 +138,31 @@ export class TouchControls {
       }
     };
 
-    this.scene.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+    this.onPointerSyncCb = syncButtons;
+    this.onPointerDownCb = (p: Phaser.Input.Pointer) => {
       syncButtons();
-      if (this.controlMode === 'onetouch' && p.y >= 84 && p.x < GAME_W * 0.42) {
+      if (this.enabled && this.controlMode === 'onetouch' && p.y >= 84 && p.x < GAME_W * 0.42) {
         this.pendingJump = true;
       }
-    });
-    this.scene.input.on('pointermove', syncButtons);
-    this.scene.input.on('pointerup', syncButtons);
+    };
+    this.scene.input.on('pointerdown', this.onPointerDownCb);
+    this.scene.input.on('pointermove', this.onPointerSyncCb);
+    this.scene.input.on('pointerup', this.onPointerSyncCb);
+  }
+
+  setEnabled(enabled: boolean): void {
+    this.enabled = enabled;
+    this.container.setVisible(enabled);
+    if (!enabled) {
+      this.oneTouchPointers.clear();
+      this.pendingJump = false;
+      this.prevJump = false;
+      this.prevWeb = false;
+      for (const btn of this.buttons) {
+        btn.activePointers.clear();
+        btn.sprite.setAlpha(0.72);
+      }
+    }
   }
 
   setMode(mode: ControlMode): void {
@@ -196,6 +220,12 @@ export class TouchControls {
   }
 
   destroy(): void {
+    if (this.onPointerDownCb) this.scene.input?.off('pointerdown', this.onPointerDownCb);
+    if (this.onPointerSyncCb) {
+      this.scene.input?.off('pointermove', this.onPointerSyncCb);
+      this.scene.input?.off('pointerup', this.onPointerSyncCb);
+    }
+    this.keys?.esc?.off('down', this.onPauseCb);
     this.container.destroy(true);
   }
 }

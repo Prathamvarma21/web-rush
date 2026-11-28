@@ -8,33 +8,60 @@ export function createPixelButton(
   y: number,
   label: string,
   onClick: () => void,
-  opts: { scaleX?: number; scaleY?: number; fontScale?: number; tint?: number } = {},
+  opts: {
+    scaleX?: number;
+    scaleY?: number;
+    fontScale?: number;
+    tint?: number;
+    scrollFactor?: number;
+  } = {},
 ): Phaser.GameObjects.Container {
+  const sx = opts.scaleX ?? 1.0;
+  const sy = opts.scaleY ?? 0.85;
   const cont = scene.add.container(x, y);
-  const bg = scene.add
-    .image(0, 0, 'ctrl_menuButton')
-    .setScale(opts.scaleX ?? 1.0, opts.scaleY ?? 0.85);
-
+  const bg = scene.add.image(0, 0, 'ctrl_menuButton').setScale(sx, sy);
   const txt = scene.add
     .bitmapText(0, -1, 'font', label)
     .setOrigin(0.5)
     .setScale(opts.fontScale ?? 1.2);
   if (opts.tint) txt.setTint(opts.tint);
 
-  bg.setInteractive({ useHandCursor: true });
-  bg.on('pointerdown', () => {
-    bg.setScale((opts.scaleX ?? 1.0) * 0.96, (opts.scaleY ?? 0.85) * 0.96);
+  // Unscaled hit zone so visual press animation never shrinks the touch target
+  const hitW = Math.round(bg.width * sx) + 8;
+  const hitH = Math.round(bg.height * sy) + 8;
+  const hitZone = scene.add.zone(0, 0, hitW, hitH).setInteractive({ useHandCursor: true });
+
+  if (opts.scrollFactor !== undefined) {
+    cont.setScrollFactor(opts.scrollFactor);
+    bg.setScrollFactor(opts.scrollFactor);
+    txt.setScrollFactor(opts.scrollFactor);
+    hitZone.setScrollFactor(opts.scrollFactor);
+  }
+
+  let pressedPointerId: number | null = null;
+
+  hitZone.on('pointerdown', (pointer: Phaser.Input.Pointer) => {
+    pressedPointerId = pointer.id;
+    bg.setScale(sx * 0.96, sy * 0.96);
+    txt.setScale((opts.fontScale ?? 1.2) * 0.96);
     AudioManager.playSfx('click', 0.55);
     triggerHaptic('light');
   });
-  bg.on('pointerup', () => {
-    bg.setScale(opts.scaleX ?? 1.0, opts.scaleY ?? 0.85);
-    onClick();
-  });
-  bg.on('pointerout', () => {
-    bg.setScale(opts.scaleX ?? 1.0, opts.scaleY ?? 0.85);
+
+  hitZone.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+    const wasPressed = pressedPointerId === pointer.id || pressedPointerId !== null;
+    pressedPointerId = null;
+    bg.setScale(sx, sy);
+    txt.setScale(opts.fontScale ?? 1.2);
+    if (wasPressed) onClick();
   });
 
-  cont.add([bg, txt]);
+  hitZone.on('pointerout', () => {
+    pressedPointerId = null;
+    bg.setScale(sx, sy);
+    txt.setScale(opts.fontScale ?? 1.2);
+  });
+
+  cont.add([bg, txt, hitZone]);
   return cont;
 }

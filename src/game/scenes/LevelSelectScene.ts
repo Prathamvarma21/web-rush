@@ -33,14 +33,22 @@ export class LevelSelectScene extends Phaser.Scene {
       .image(28, 30, 'ctrl_btnBack')
       .setScale(0.75)
       .setInteractive({ useHandCursor: true });
-    backBtn.on('pointerup', () => {
+    backBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.scene.start('MenuScene');
     });
 
     this.add.bitmapText(GAME_W / 2, 26, 'font_big', 'SELECT MISSION').setOrigin(0.5).setScale(0.9);
 
-    createPixelButton(
+    this.listContainer = this.add.container(0, 0);
+    this.renderList();
+  }
+
+  private renderList(): void {
+    this.listContainer.removeAll(true);
+    const save = loadSave();
+
+    const storyTab = createPixelButton(
       this,
       GAME_W / 2 - 74,
       68,
@@ -52,7 +60,7 @@ export class LevelSelectScene extends Phaser.Scene {
       { scaleX: 0.7, scaleY: 0.7, fontScale: 1.0, tint: this.tab === 'story' ? 0xffd27a : 0xffffff },
     );
 
-    createPixelButton(
+    const taTab = createPixelButton(
       this,
       GAME_W / 2 + 74,
       68,
@@ -63,14 +71,7 @@ export class LevelSelectScene extends Phaser.Scene {
       },
       { scaleX: 0.7, scaleY: 0.7, fontScale: 1.0, tint: this.tab === 'timeattack' ? 0xffd27a : 0xffffff },
     );
-
-    this.listContainer = this.add.container(0, 0);
-    this.renderList();
-  }
-
-  private renderList(): void {
-    this.listContainer.removeAll(true);
-    const save = loadSave();
+    this.listContainer.add([storyTab, taTab]);
 
     if (this.tab === 'story') {
       STORY_LEVELS.forEach((lvl, idx) => {
@@ -98,7 +99,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
         if (unlocked) {
           panel.setInteractive({ useHandCursor: true });
-          panel.on('pointerup', () => {
+          panel.on('pointerdown', () => {
             AudioManager.playSfx('click');
             this.scene.start('GameScene', { mode: 'story', levelId: lvl.id });
           });
@@ -132,7 +133,7 @@ export class LevelSelectScene extends Phaser.Scene {
           .setScale(1.0)
           .setTint(0xffd02c);
 
-        panel.on('pointerup', () => {
+        panel.on('pointerdown', () => {
           AudioManager.playSfx('click');
           this.scene.start('GameScene', { mode: 'timeattack', routeId: route.id });
         });

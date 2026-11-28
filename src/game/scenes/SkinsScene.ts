@@ -36,7 +36,7 @@ export class SkinsScene extends Phaser.Scene {
     bg.setDisplaySize(GAME_W, GAME_H);
 
     const backBtn = this.add.image(28, 30, 'ctrl_btnBack').setScale(0.75).setInteractive({ useHandCursor: true });
-    backBtn.on('pointerup', () => {
+    backBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.scene.start('MenuScene');
     });
@@ -54,12 +54,12 @@ export class SkinsScene extends Phaser.Scene {
 
     const prevBtn = this.add.image(56, 185, 'ctrl_btnLeft').setScale(0.9).setInteractive({ useHandCursor: true });
     const nextBtn = this.add.image(GAME_W - 56, 185, 'ctrl_btnRight').setScale(0.9).setInteractive({ useHandCursor: true });
-    prevBtn.on('pointerup', () => {
+    prevBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.index = (this.index - 1 + SKINS.length) % SKINS.length;
       this.refresh();
     });
-    nextBtn.on('pointerup', () => {
+    nextBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.index = (this.index + 1) % SKINS.length;
       this.refresh();

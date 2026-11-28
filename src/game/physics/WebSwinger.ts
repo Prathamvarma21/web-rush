@@ -124,10 +124,10 @@ export class WebSwinger {
 
   detach(body: MatterJS.BodyType, applyReleaseBoost = true): boolean {
     const wasAttached = this.constraint !== null;
-    if (this.constraint) {
+    if (this.constraint && this.scene.matter?.world) {
       this.scene.matter.world.removeConstraint(this.constraint);
-      this.constraint = null;
     }
+    this.constraint = null;
     this.anchor = null;
     this.shootTimerMs = 0;
     this.gfx.clear();
@@ -168,10 +168,10 @@ export class WebSwinger {
   }
 
   destroy(): void {
-    if (this.constraint) {
+    if (this.constraint && this.scene.matter?.world) {
       this.scene.matter.world.removeConstraint(this.constraint);
-      this.constraint = null;
     }
+    this.constraint = null;
     this.anchor = null;
     this.gfx.destroy();
   }

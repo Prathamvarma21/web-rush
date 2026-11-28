@@ -416,10 +416,13 @@ export class CityGenerator {
   }
 
   pruneBehind(minX: number): void {
+    const world = this.scene.matter?.world;
     while (this.chunks.length > 0 && this.chunks[0].plan.x + this.chunks[0].plan.width < minX) {
       const old = this.chunks.shift()!;
       for (const v of old.visuals) v.destroy();
-      for (const b of old.bodies) this.scene.matter.world.remove(b);
+      if (world) {
+        for (const b of old.bodies) world.remove(b);
+      }
       for (const a of old.anchors) {
         const idx = this.anchors.indexOf(a);
         if (idx !== -1) this.anchors.splice(idx, 1);
@@ -435,9 +438,12 @@ export class CityGenerator {
   }
 
   destroy(): void {
+    const world = this.scene.matter?.world;
     for (const ch of this.chunks) {
       for (const v of ch.visuals) v.destroy();
-      for (const b of ch.bodies) this.scene.matter.world.remove(b);
+      if (world) {
+        for (const b of ch.bodies) world.remove(b);
+      }
     }
     this.chunks.length = 0;
     this.anchors.length = 0;
