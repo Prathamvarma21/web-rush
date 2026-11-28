@@ -1,0 +1,43 @@
+# Dependencies
+node_modules/
+
+# Production & test builds
+dist/
+dist-android/
+*.tsbuildinfo
+test-results/
+playwright-report/
+tests/e2e/__screenshots__/
+
+# Android build outputs & local machine config
+android/.gradle/
+android/build/
+android/app/build/
+android/capacitor-cordova-android-plugins/build/
+android/local.properties
+android/.idea/
+android/*.iml
+android/app/*.iml
+*.apk
+*.aab
+*.ap_
+*.dex
+
+# Signing secrets, credentials & environment files - NEVER commit
+*.jks
+*.keystore
+*.p12
+*.pem
+*.mobileprovision
+keystore.properties
+android/keystore.properties
+google-services.json
+android/app/google-services.json
+.env
+.env.*
+
+# OS / editor
+.DS_Store
+.vscode/*
+!.vscode/extensions.json
+*.log

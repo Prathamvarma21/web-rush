@@ -1,0 +1,9 @@
+import { Capacitor } from '@capacitor/core';
+
+export function registerPwaServiceWorker(): void {
+  if (Capacitor.isNativePlatform()) return;
+  if (typeof window === 'undefined' || !('serviceWorker' in navigator)) return;
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
