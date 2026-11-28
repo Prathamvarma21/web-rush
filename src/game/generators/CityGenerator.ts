@@ -438,11 +438,12 @@ export class CityGenerator {
   }
 
   destroy(): void {
-    const world = this.scene.matter?.world;
+    const world = this.scene.matter?.world as (Phaser.Physics.Matter.World & { localWorld?: unknown }) | undefined;
+    const canRemove = Boolean(world && world.localWorld);
     for (const ch of this.chunks) {
       for (const v of ch.visuals) v.destroy();
-      if (world) {
-        for (const b of ch.bodies) world.remove(b);
+      if (canRemove) {
+        for (const b of ch.bodies) world!.remove(b);
       }
     }
     this.chunks.length = 0;

@@ -1,4 +1,4 @@
-import type { ControlMode, GraphicsQuality } from '../game/config/gameConfig';
+import type { ControlMode, GraphicsQuality, StoryLevelDef } from '../game/config/gameConfig';
 import { DEFAULT_SKIN, SKINS } from '../game/config/skins';
 
 const SAVE_KEY = 'web_rush_save_v1';
@@ -128,4 +128,30 @@ export function recordHighScore(save: SaveData, mode: string, score: number, dis
   save.highScores.sort((a, b) => b.score - a.score);
   save.highScores = save.highScores.slice(0, 10);
   writeSave(save);
+}
+
+/**
+ * Total Rank Score calculated from Endless best, Story bests, Time Attack completions,
+ * coins collected, and unlocked progression so pushing Rank in any mode opens new stories.
+ */
+export function getRankScore(save: SaveData): number {
+  const storySum = Object.values(save.storyBestScore).reduce((acc, v) => acc + (Number.isFinite(v) ? v : 0), 0);
+  const taBonus = Object.keys(save.timeAttackBestMs).length * 250;
+  const clearBonus = Math.max(0, save.unlockedStoryLevel - 1) * 150;
+  return Math.round(save.bestEndlessScore + storySum + save.totalCoins * 5 + taBonus + clearBonus);
+}
+
+export function getRankTier(rankScore: number): { name: string; color: number } {
+  if (rankScore >= 12000) return { name: 'CITY GUARDIAN', color: 0xffd02c };
+  if (rankScore >= 6800) return { name: 'SKYLINE ACE', color: 0xff9a5a };
+  if (rankScore >= 3600) return { name: 'WEB SLINGER', color: 0x68ff9a };
+  if (rankScore >= 1600) return { name: 'ROOFTOP RUNNER', color: 0x5ce0ff };
+  if (rankScore >= 400) return { name: 'WALL-CRAWLER', color: 0x9ae8f6 };
+  return { name: 'ROOKIE', color: 0xd8e4f8 };
+}
+
+export function isStoryLevelUnlocked(save: SaveData, lvl: Pick<StoryLevelDef, 'id' | 'requiredRank'>): boolean {
+  if (lvl.id <= 1) return true;
+  if (lvl.id <= save.unlockedStoryLevel) return true;
+  return getRankScore(save) >= lvl.requiredRank;
 }

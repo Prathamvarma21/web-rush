@@ -39,20 +39,23 @@ export interface StoryLevelDef {
   hasMovingHazards: boolean;
   gapScale: number;
   enemyRate: number;
+  requiredRank: number;
+  previewBuilding: string;
+  previewEnemy?: string;
   description: string;
 }
 
 export const STORY_LEVELS: readonly StoryLevelDef[] = [
-  { id: 1, name: 'Rooftop Training', theme: 'day', targetDistance: 250, hasEnemies: false, hasMovingHazards: false, gapScale: 0.75, enemyRate: 0, description: 'Master running, jumping and first web swings.' },
-  { id: 2, name: 'Downtown Escape', theme: 'day', targetDistance: 350, hasEnemies: true, hasMovingHazards: false, gapScale: 0.85, enemyRate: 0.25, description: 'Cross wider gaps while dodging patrol bots.' },
-  { id: 3, name: 'Skyline Chase', theme: 'sunset', targetDistance: 450, hasEnemies: true, hasMovingHazards: false, gapScale: 0.95, enemyRate: 0.35, description: 'Chain rooftop swings across golden skyscrapers.' },
-  { id: 4, name: 'Construction Zone', theme: 'industrial', targetDistance: 520, hasEnemies: true, hasMovingHazards: true, gapScale: 1.0, enemyRate: 0.45, description: 'Climb unfinished steel towers and moving rigs.' },
-  { id: 5, name: 'High Rise', theme: 'dawn', targetDistance: 620, hasEnemies: true, hasMovingHazards: true, gapScale: 1.08, enemyRate: 0.55, description: 'Scale towering facades high above the streets.' },
-  { id: 6, name: 'Midnight City', theme: 'night', targetDistance: 720, hasEnemies: true, hasMovingHazards: true, gapScale: 1.12, enemyRate: 0.62, description: 'Swing beneath neon windows and drone searchlights.' },
-  { id: 7, name: 'Industrial District', theme: 'industrial', targetDistance: 820, hasEnemies: true, hasMovingHazards: true, gapScale: 1.18, enemyRate: 0.68, description: 'Navigate factories, vents and heavy security.' },
-  { id: 8, name: 'Stormy Skyline', theme: 'storm', targetDistance: 920, hasEnemies: true, hasMovingHazards: true, gapScale: 1.24, enemyRate: 0.75, description: 'Race across wet rooftops in fierce crosswinds.' },
-  { id: 9, name: 'The Final Swing', theme: 'sunset', targetDistance: 1050, hasEnemies: true, hasMovingHazards: true, gapScale: 1.3, enemyRate: 0.85, description: 'Wide canyons demand pure web momentum.' },
-  { id: 10, name: 'City Guardian', theme: 'night', targetDistance: 1200, hasEnemies: true, hasMovingHazards: true, gapScale: 1.36, enemyRate: 0.95, description: 'Conquer the skyline to earn the Golden Guardian suit.' },
+  { id: 1, name: 'Rooftop Training', theme: 'day', targetDistance: 250, hasEnemies: false, hasMovingHazards: false, gapScale: 0.75, enemyRate: 0, requiredRank: 0, previewBuilding: 'building_apartment', description: 'Master running, jumping and first web swings.' },
+  { id: 2, name: 'Downtown Escape', theme: 'sunset', targetDistance: 450, hasEnemies: true, hasMovingHazards: true, gapScale: 0.88, enemyRate: 0.28, requiredRank: 400, previewBuilding: 'building_commercial', previewEnemy: 'enemy_robot', description: 'Cross commercial rooftops, street traffic & patrol bots.' },
+  { id: 3, name: 'Skyline Chase', theme: 'day', targetDistance: 650, hasEnemies: true, hasMovingHazards: true, gapScale: 0.96, enemyRate: 0.36, requiredRank: 900, previewBuilding: 'building_skyscraper', previewEnemy: 'enemy_drone', description: 'Chain aerial swings high above cloud-ringed glass towers.' },
+  { id: 4, name: 'Construction Zone', theme: 'industrial', targetDistance: 850, hasEnemies: true, hasMovingHazards: true, gapScale: 1.02, enemyRate: 0.45, requiredRank: 1600, previewBuilding: 'building_construction', previewEnemy: 'enemy_robot', description: 'Swing from moving cranes across unfinished steel rigs.' },
+  { id: 5, name: 'High Rise', theme: 'dawn', targetDistance: 1000, hasEnemies: true, hasMovingHazards: true, gapScale: 1.08, enemyRate: 0.52, requiredRank: 2500, previewBuilding: 'building_sandstone', previewEnemy: 'enemy_winged', description: 'Climb 1000m up a luxury skyscraper into the sunset.' },
+  { id: 6, name: 'Midnight City', theme: 'night', targetDistance: 1200, hasEnemies: true, hasMovingHazards: true, gapScale: 1.12, enemyRate: 0.6, requiredRank: 3600, previewBuilding: 'building_skyscraper', previewEnemy: 'enemy_drone', description: 'Evade sweeping searchlights and cameras in neon night.' },
+  { id: 7, name: 'Industrial District', theme: 'industrial', targetDistance: 1400, hasEnemies: true, hasMovingHazards: true, gapScale: 1.18, enemyRate: 0.68, requiredRank: 5000, previewBuilding: 'building_warehouse', previewEnemy: 'enemy_robot', description: 'Cross factory rooftops, conveyors and steam presses.' },
+  { id: 8, name: 'Stormy Skyline', theme: 'storm', targetDistance: 1600, hasEnemies: true, hasMovingHazards: true, gapScale: 1.24, enemyRate: 0.75, requiredRank: 6800, previewBuilding: 'building_commercial', previewEnemy: 'enemy_winged', description: 'Brave fierce crosswinds, rain and lightning strikes.' },
+  { id: 9, name: 'The Final Swing', theme: 'sunset', targetDistance: 2000, hasEnemies: true, hasMovingHazards: true, gapScale: 1.3, enemyRate: 0.85, requiredRank: 9000, previewBuilding: 'building_skyscraper', previewEnemy: 'enemy_drone', description: 'Outrun the collapsing skyline across massive gaps.' },
+  { id: 10, name: 'City Guardian', theme: 'night', targetDistance: 2200, hasEnemies: true, hasMovingHazards: true, gapScale: 1.36, enemyRate: 0.95, requiredRank: 12000, previewBuilding: 'building_apartment', previewEnemy: 'enemy_winged', description: 'Infiltrate the fortress and defeat the Giant Guardian.' },
 ] as const;
 
 export interface TimeAttackRouteDef {

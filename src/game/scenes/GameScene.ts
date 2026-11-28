@@ -9,6 +9,13 @@ import {
 } from '../config/gameConfig';
 import { placeCoverBackdrop } from '../config/viewport';
 import { THEMES } from '../config/themes';
+import { getMissionConfig } from '../config/missionConfig';
+import { unloadUnusedMissionAssets } from '../systems/MissionAssetLoader';
+import { Mission02Downtown } from '../missions/Mission02Downtown';
+import { Mission03Skyline } from '../missions/Mission03Skyline';
+import { Mission04Construction } from '../missions/Mission04Construction';
+import { M05_PIXELS_PER_METER, Mission05HighRise } from '../missions/Mission05HighRise';
+import { Mission06Midnight } from '../missions/Mission06Midnight';
 import { loadSave, recordHighScore, unlockAchievement, writeSave } from '../../storage/saveData';
 import { setPlatformCallbacks, triggerHaptic } from '../../platform/capacitorBridge';
 import { AudioManager } from '../systems/AudioManager';
@@ -37,8 +44,13 @@ export class GameScene extends Phaser.Scene {
   private hero!: Hero;
   private webSwinger!: WebSwinger;
   private enemyMgr!: EnemyManager;
-  private cityGen!: CityGenerator;
-  private parallax!: ParallaxBackdrop;
+  private cityGen: CityGenerator | null = null;
+  private mission02: Mission02Downtown | null = null;
+  private mission03: Mission03Skyline | null = null;
+  private mission04: Mission04Construction | null = null;
+  private mission05: Mission05HighRise | null = null;
+  private mission06: Mission06Midnight | null = null;
+  private parallax: ParallaxBackdrop | null = null;
   private touch!: TouchControls;
   private hud!: HudOverlay;
 
@@ -46,6 +58,7 @@ export class GameScene extends Phaser.Scene {
   private paused = false;
   private ended = false;
   private startX = 0;
+  private startY = 0;
   private maxDistMeters = 0;
   private runScore = 0;
   private runCoins = 0;
@@ -70,6 +83,24 @@ export class GameScene extends Phaser.Scene {
         : null;
   }
 
+  preload(): void {
+    const levelId = this.storyDef?.id ?? null;
+    unloadUnusedMissionAssets(this, levelId);
+    const cfg = levelId ? getMissionConfig(levelId) : undefined;
+    if (!cfg) return;
+    for (const spec of cfg.assets) {
+      if (this.textures.exists(spec.key)) continue;
+      if (spec.frameWidth && spec.frameHeight) {
+        this.load.spritesheet(spec.key, spec.path, {
+          frameWidth: spec.frameWidth,
+          frameHeight: spec.frameHeight,
+        });
+      } else {
+        this.load.image(spec.key, spec.path);
+      }
+    }
+  }
+
   create(): void {
     const save = loadSave();
     AudioManager.attach(this);
@@ -92,27 +123,131 @@ export class GameScene extends Phaser.Scene {
     this.matter.world.setGravity(0, PHYSICS.gravityY);
     this.matter.world.resume();
 
-    this.parallax = new ParallaxBackdrop(this, theme, save.settings.quality === 'high');
     this.enemyMgr = new EnemyManager(this);
+    this.cityGen = null;
+    this.mission02 = null;
+    this.mission03 = null;
+    this.mission04 = null;
+    this.mission05 = null;
+    this.mission06 = null;
+    this.parallax = null;
 
-    const seed =
-      this.mode === 'story'
-        ? 4000 + (this.storyDef?.id ?? 1) * 131
-        : this.mode === 'timeattack'
-          ? 8000 + (this.taDef?.targetDistance ?? 400)
-          : Math.floor(Date.now() % 100000);
+    if (this.storyDef?.id === 2 || this.storyDef?.id === 3 || this.storyDef?.id === 4 || this.storyDef?.id === 5 || this.storyDef?.id === 6) {
+      const mId = this.storyDef.id;
+      const cfg = getMissionConfig(mId);
+      if (cfg) {
+        for (const spec of cfg.assets) {
+          if (this.textures.exists(spec.key)) {
+            this.textures.get(spec.key).setFilter(Phaser.Textures.FilterMode.NEAREST);
+          }
+        }
+      }
+      if (mId === 2) {
+        if (this.textures.exists('m02_rooftop_enemy') && !this.anims.exists('m02_rooftop_enemy_walk')) {
+          this.anims.create({
+            key: 'm02_rooftop_enemy_walk',
+            frames: this.anims.generateFrameNumbers('m02_rooftop_enemy', { start: 0, end: 5 }),
+            frameRate: 9,
+            repeat: -1,
+          });
+        }
+        this.mission02 = new Mission02Downtown(this);
+      } else if (mId === 3) {
+        if (this.textures.exists('m03_drone_idle') && !this.anims.exists('m03_drone_idle_anim')) {
+          this.anims.create({
+            key: 'm03_drone_idle_anim',
+            frames: this.anims.generateFrameNumbers('m03_drone_idle', { start: 0, end: 5 }),
+            frameRate: 10,
+            repeat: -1,
+          });
+        }
+        if (this.textures.exists('m03_drone_attack') && !this.anims.exists('m03_drone_attack_anim')) {
+          this.anims.create({
+            key: 'm03_drone_attack_anim',
+            frames: this.anims.generateFrameNumbers('m03_drone_attack', { start: 0, end: 5 }),
+            frameRate: 12,
+            repeat: 0,
+          });
+        }
+        if (this.textures.exists('m03_wind_effect') && !this.anims.exists('m03_wind_streak')) {
+          this.anims.create({
+            key: 'm03_wind_streak',
+            frames: this.anims.generateFrameNumbers('m03_wind_effect', { start: 0, end: 3 }),
+            frameRate: 10,
+            repeat: -1,
+          });
+        }
+        this.mission03 = new Mission03Skyline(this);
+      } else if (mId === 4) {
+        if (this.textures.exists('m04_collapse_platform') && !this.anims.exists('m04_collapse_anim')) {
+          this.anims.create({
+            key: 'm04_collapse_anim',
+            frames: this.anims.generateFrameNumbers('m04_collapse_platform', { start: 0, end: 7 }),
+            frameRate: 10,
+            repeat: 0,
+          });
+        }
+        if (this.textures.exists('m04_dust_effect') && !this.anims.exists('m04_dust_burst')) {
+          this.anims.create({
+            key: 'm04_dust_burst',
+            frames: this.anims.generateFrameNumbers('m04_dust_effect', { start: 0, end: 7 }),
+            frameRate: 14,
+            repeat: 0,
+          });
+        }
+        this.mission04 = new Mission04Construction(this);
+      } else if (mId === 5) {
+        if (this.textures.exists('m05_cracked_ledge') && !this.anims.exists('m05_crack_anim')) {
+          this.anims.create({
+            key: 'm05_crack_anim',
+            frames: this.anims.generateFrameNumbers('m05_cracked_ledge', { start: 0, end: 5 }),
+            frameRate: 10,
+            repeat: 0,
+          });
+        }
+        this.mission05 = new Mission05HighRise(this);
+      } else {
+        if (this.textures.exists('m06_patrol_drone') && !this.anims.exists('m06_drone_fly')) {
+          this.anims.create({
+            key: 'm06_drone_fly',
+            frames: this.anims.generateFrameNumbers('m06_patrol_drone', { start: 0, end: 5 }),
+            frameRate: 10,
+            repeat: -1,
+          });
+        }
+        if (this.textures.exists('m06_alarm_unit') && !this.anims.exists('m06_alarm_flash')) {
+          this.anims.create({
+            key: 'm06_alarm_flash',
+            frames: this.anims.generateFrameNumbers('m06_alarm_unit', { start: 0, end: 3 }),
+            frameRate: 10,
+            repeat: -1,
+          });
+        }
+        this.mission06 = new Mission06Midnight(this);
+      }
+    } else {
+      this.parallax = new ParallaxBackdrop(this, theme, save.settings.quality === 'high');
 
-    this.cityGen = new CityGenerator(this, theme, this.enemyMgr, {
-      seed,
-      targetMeters: this.storyDef?.targetDistance ?? this.taDef?.targetDistance ?? null,
-      hasEnemies: this.storyDef ? this.storyDef.hasEnemies : true,
-      enemyRate: this.storyDef ? this.storyDef.enemyRate : this.taDef ? 0.45 : 0.48,
-      gapScale: this.storyDef ? this.storyDef.gapScale : 1.05,
-    });
-    this.cityGen.ensureGeneratedUntil(1500);
+      const seed =
+        this.mode === 'story'
+          ? 4000 + (this.storyDef?.id ?? 1) * 131
+          : this.mode === 'timeattack'
+            ? 8000 + (this.taDef?.targetDistance ?? 400)
+            : Math.floor(Date.now() % 100000);
 
-    const spawn = this.cityGen.getStartingHeroPos();
+      this.cityGen = new CityGenerator(this, theme, this.enemyMgr, {
+        seed,
+        targetMeters: this.storyDef?.targetDistance ?? this.taDef?.targetDistance ?? null,
+        hasEnemies: this.storyDef ? this.storyDef.hasEnemies : true,
+        enemyRate: this.storyDef ? this.storyDef.enemyRate : this.taDef ? 0.45 : 0.48,
+        gapScale: this.storyDef ? this.storyDef.gapScale : 1.05,
+      });
+      this.cityGen.ensureGeneratedUntil(1500);
+    }
+
+    const spawn = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.cityGen)!.getStartingHeroPos();
     this.startX = spawn.x;
+    this.startY = spawn.y;
     this.hero = new Hero(this, spawn.x, spawn.y, save.selectedSkin);
     this.webSwinger = new WebSwinger(this);
 
@@ -172,12 +307,14 @@ export class GameScene extends Phaser.Scene {
 
     const input = this.touch.poll();
 
+    const activeWorld = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.cityGen)!;
+
     // Web shoot / attach / release
     if (input.webJustPressed && !this.hero.isDead() && this.hero.webEnergy >= 8) {
       const attached = this.webSwinger.tryAttach(
         this.hero.body,
         this.hero.getFacing(),
-        this.cityGen.getAnchors(),
+        activeWorld.getAnchors(),
       );
       if (attached) {
         this.hero.webEnergy = Math.max(0, this.hero.webEnergy - 8);
@@ -235,11 +372,11 @@ export class GameScene extends Phaser.Scene {
 
     // Procedural generation ahead & pruning behind camera
     const cam = this.cameras.main;
-    this.cityGen.ensureGeneratedUntil(this.hero.sprite.x + 1200);
-    this.cityGen.pruneBehind(cam.scrollX - 520);
+    activeWorld.ensureGeneratedUntil(this.hero.sprite.x + 1200);
+    activeWorld.pruneBehind(cam.scrollX - 520);
 
     // Collectibles, checkpoints & goal detection
-    this.cityGen.checkCollectiblesAndProgress(
+    activeWorld.checkCollectiblesAndProgress(
       this.hero.sprite.x,
       this.hero.sprite.y,
       (kind, cx, cy) => {
@@ -301,16 +438,19 @@ export class GameScene extends Phaser.Scene {
       }
     });
 
-    // Fall out of skyline canyon check
-    if (this.hero.sprite.y > PHYSICS.groundYKill && !this.hero.isDead()) {
+    // Fall out of skyline canyon check (vertical mission uses camera-relative recovery window)
+    const fallLimitY = this.mission05 ? this.cameras.main.scrollY + this.scale.height + 220 : PHYSICS.groundYKill;
+    if (this.hero.sprite.y > fallLimitY && !this.hero.isDead()) {
       this.webSwinger.detach(this.hero.body, false);
       this.hero.die();
       AudioManager.playSfx('hurt', 0.65);
       this.time.delayedCall(450, () => this.handleLifeLost());
     }
 
-    // Distance & score progression
-    const distNow = Math.max(0, (this.hero.sprite.x - this.startX) / PIXELS_PER_METER);
+    // Distance & score progression (Mission 05 measures vertical height)
+    const distNow = this.mission05
+      ? Math.max(0, (this.startY - this.hero.sprite.y) / M05_PIXELS_PER_METER)
+      : Math.max(0, (this.hero.sprite.x - this.startX) / PIXELS_PER_METER);
     if (distNow > this.maxDistMeters) {
       this.runScore += (distNow - this.maxDistMeters) * 10;
       this.maxDistMeters = distNow;
@@ -325,19 +465,116 @@ export class GameScene extends Phaser.Scene {
         this.handleGameOver('TIME EXPIRED!');
       }
     } else if (this.storyDef) {
-      timerText = `${Math.floor(this.maxDistMeters)}/${this.storyDef.targetDistance}M`;
+      timerText = this.mission05
+        ? `H:${Math.floor(this.maxDistMeters)}/${this.storyDef.targetDistance}M`
+        : `${Math.floor(this.maxDistMeters)}/${this.storyDef.targetDistance}M`;
     }
 
-    // Smooth camera follow with look-ahead
+    // Smooth camera follow with dedicated vertical tracking for Mission 05
     const w = this.scale.width;
     const h = this.scale.height;
-    const lookAheadX = this.hero.getFacing() * 68 + Phaser.Math.Clamp(this.hero.body.velocity.x * 7, -30, 56);
-    const targetCamX = Math.max(0, this.hero.sprite.x + lookAheadX - w * 0.42);
-    const targetCamY = Phaser.Math.Clamp(this.hero.sprite.y - h * 0.56, -240, 320);
-    cam.scrollX = Phaser.Math.Linear(cam.scrollX, targetCamX, 0.1);
-    cam.scrollY = Phaser.Math.Linear(cam.scrollY, targetCamY, 0.085);
+    if (this.mission05) {
+      cam.scrollX = 0;
+      const targetCamY = this.hero.sprite.y - h * 0.62;
+      cam.scrollY = Phaser.Math.Linear(cam.scrollY, targetCamY, 0.1);
+    } else {
+      const lookAheadX = this.hero.getFacing() * 68 + Phaser.Math.Clamp(this.hero.body.velocity.x * 7, -30, 56);
+      const targetCamX = Math.max(0, this.hero.sprite.x + lookAheadX - w * 0.42);
+      const targetCamY = Phaser.Math.Clamp(this.hero.sprite.y - h * 0.56, -240, 320);
+      cam.scrollX = Phaser.Math.Linear(cam.scrollX, targetCamX, 0.1);
+      cam.scrollY = Phaser.Math.Linear(cam.scrollY, targetCamY, 0.085);
+    }
 
-    this.parallax.update(cam.scrollX, dtMs);
+    this.parallax?.update(cam.scrollX, dtMs);
+    this.mission02?.update(
+      dtMs,
+      cam.scrollX,
+      this.hero,
+      (bx, by) => {
+        this.spawnVfx('fx_impact', bx, by);
+        this.runScore += 120;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(bx, by - 16, '+120', 0xffd02c);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission03?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      isSwinging,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 140;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+140', 0x4ef6ff);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission04?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission05?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollY,
+      this.hero,
+      this.maxDistMeters,
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission06?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0x38f2ff);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
 
     this.hud.update({
       health: this.hero.health,
@@ -380,6 +617,11 @@ export class GameScene extends Phaser.Scene {
         save.bestEndlessDist = Math.round(this.maxDistMeters);
       }
       if (this.maxDistMeters >= 1000) unlockAchievement(save, 'endless_1000');
+    } else if (this.storyDef) {
+      save.storyBestScore[this.storyDef.id] = Math.max(
+        save.storyBestScore[this.storyDef.id] ?? 0,
+        Math.round(this.runScore),
+      );
     }
 
     recordHighScore(save, this.mode, this.runScore, this.maxDistMeters);
@@ -423,7 +665,7 @@ export class GameScene extends Phaser.Scene {
       cy + 72,
       'PLAY AGAIN',
       () => this.scene.restart({ mode: this.mode, levelId: this.storyDef?.id, routeId: this.taDef?.id }),
-      { scaleX: 1.05, scaleY: 0.85, tint: 0xffd27a, scrollFactor: 0 },
+      { scaleX: 1.05, scaleY: 0.85, tint: 0xffd27a, scrollFactor: 0, depth: 125 },
     );
     const menu = createPixelButton(
       this,
@@ -431,7 +673,7 @@ export class GameScene extends Phaser.Scene {
       cy + 122,
       'MAIN MENU',
       () => this.scene.start('MenuScene'),
-      { scaleX: 1.05, scaleY: 0.85, scrollFactor: 0 },
+      { scaleX: 1.05, scaleY: 0.85, scrollFactor: 0, depth: 125 },
     );
 
     cont.add([bg, panel, title, sub, ...statNodes, retry, menu]);
@@ -641,14 +883,30 @@ export class GameScene extends Phaser.Scene {
 
   private onScaleResize(gameSize: Phaser.Structs.Size): void {
     this.parallax?.resize(gameSize.width, gameSize.height);
+    this.mission02?.resize(gameSize.width, gameSize.height);
+    this.mission03?.resize(gameSize.width, gameSize.height);
+    this.mission04?.resize(gameSize.width, gameSize.height);
+    this.mission05?.resize(gameSize.width, gameSize.height);
+    this.mission06?.resize(gameSize.width, gameSize.height);
+    this.hud?.refreshLayout();
     this.touch?.refreshLayout();
   }
 
   private cleanup(): void {
+    this.cameras.main?.setZoom(1);
     this.scale.off('resize', this.onScaleResize, this);
     setPlatformCallbacks({});
+    if (this.overlayContainer) {
+      this.overlayContainer.destroy(true);
+      this.overlayContainer = null;
+    }
     this.webSwinger?.destroy();
     this.cityGen?.destroy();
+    this.mission02?.destroy();
+    this.mission03?.destroy();
+    this.mission04?.destroy();
+    this.mission05?.destroy();
+    this.mission06?.destroy();
     this.enemyMgr?.clearAll();
     this.parallax?.destroy();
     this.touch?.destroy();

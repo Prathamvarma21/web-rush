@@ -59,6 +59,7 @@ describe('Procedural city route reachability & mode definitions', () => {
   it('adapts logical portrait viewport height to tall Android screens without bars', () => {
     expect(computeLogicalSize(1080, 1920)).toEqual({ width: 360, height: 640 });
     expect(computeLogicalSize(1080, 2400)).toEqual({ width: 360, height: 800 });
-    expect(computeLogicalSize(1280, 720)).toEqual({ width: 360, height: 640 });
+    expect(computeLogicalSize(1280, 720)).toEqual({ width: 960, height: 540 });
+    expect(computeLogicalSize(844, 390)).toEqual({ width: 952, height: 440 });
   });
 });

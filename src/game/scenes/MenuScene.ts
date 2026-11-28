@@ -41,6 +41,51 @@ export class MenuScene extends Phaser.Scene {
     const startY = 176 + safe.top + Math.round(extraH * 0.28);
     const gapY = Math.min(52, 44 + Math.round(extraH * 0.04));
 
+    if (w > h + 40) {
+      // Landscape / Laptop two-column layout so all buttons fit cleanly
+      const colL = w / 2 - 115;
+      const colR = w / 2 + 115;
+      const rowY = Math.max(150, Math.round(h * 0.4));
+      const rGap = Math.min(54, Math.max(42, Math.round((h - rowY - 40) / 4)));
+      createPixelButton(this, colL, rowY, 'PLAY NOW', () => this.scene.start('GameScene', { mode: 'endless' }), {
+        scaleX: 1.05,
+        scaleY: 0.8,
+        fontScale: 1.25,
+        tint: 0xffd27a,
+      });
+      createPixelButton(this, colR, rowY, 'STORY MODE', () => this.scene.start('LevelSelectScene', { tab: 'story' }), {
+        scaleX: 1.05,
+        scaleY: 0.8,
+        fontScale: 1.15,
+      });
+      createPixelButton(this, colL, rowY + rGap, 'ENDLESS CITY', () => this.scene.start('GameScene', { mode: 'endless' }), {
+        scaleX: 1.05,
+        scaleY: 0.8,
+        fontScale: 1.15,
+      });
+      createPixelButton(this, colR, rowY + rGap, 'TIME ATTACK', () => this.scene.start('LevelSelectScene', { tab: 'timeattack' }), {
+        scaleX: 1.05,
+        scaleY: 0.8,
+        fontScale: 1.15,
+      });
+      createPixelButton(this, colL, rowY + rGap * 2, 'CHARACTER SKINS', () => this.scene.start('SkinsScene'), {
+        scaleX: 1.05,
+        scaleY: 0.8,
+        fontScale: 1.1,
+      });
+      createPixelButton(this, colR - 56, rowY + rGap * 2, 'SCORES', () => this.scene.start('HighScoresScene'), {
+        scaleX: 0.56,
+        scaleY: 0.8,
+        fontScale: 1.0,
+      });
+      createPixelButton(this, colR + 56, rowY + rGap * 2, 'SETTINGS', () => this.scene.start('SettingsScene'), {
+        scaleX: 0.56,
+        scaleY: 0.8,
+        fontScale: 1.0,
+      });
+      return;
+    }
+
     createPixelButton(
       this,
       w / 2,

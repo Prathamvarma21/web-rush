@@ -25,6 +25,8 @@ export class HudOverlay {
   private readonly comboText: Phaser.GameObjects.BitmapText;
   private readonly timerText: Phaser.GameObjects.BitmapText;
   private readonly energyBar: Phaser.GameObjects.Rectangle;
+  private readonly pauseBtn: Phaser.GameObjects.Image;
+  private readonly coinIcon: Phaser.GameObjects.Image;
   private readonly fillFullWidth: number;
   private readonly onPause: () => void;
 
@@ -65,8 +67,10 @@ export class HudOverlay {
       );
     if (pauseBtn.input) pauseBtn.input.cursor = 'pointer';
     pauseBtn.on('pointerdown', this.onPause);
+    this.pauseBtn = pauseBtn;
 
     const coinIcon = scene.add.image(w - 118, 20 + safeTop, 'hud_coinIcon').setScale(0.55).setScrollFactor(0);
+    this.coinIcon = coinIcon;
     this.coinsText = scene.add.bitmapText(w - 106, 14 + safeTop, 'font', '0').setOrigin(0, 0).setScrollFactor(0);
 
     this.scoreText = scene.add.bitmapText(w - 44, 14 + safeTop, 'font', '0').setOrigin(1, 0).setScrollFactor(0);
@@ -91,6 +95,17 @@ export class HudOverlay {
       this.distText,
       this.timerText,
     ]);
+  }
+
+  refreshLayout(): void {
+    const safeTop = getSafeInsets(this.scene).top;
+    const w = this.scene.scale.width;
+    this.pauseBtn.setPosition(w - 22, 24 + safeTop);
+    this.coinIcon.setPosition(w - 118, 20 + safeTop);
+    this.coinsText.setPosition(w - 106, 14 + safeTop);
+    this.scoreText.setPosition(w - 44, 14 + safeTop);
+    this.distText.setPosition(w - 44, 29 + safeTop);
+    this.timerText.setPosition(w - 44, 44 + safeTop);
   }
 
   getPauseTriggerY(): number {

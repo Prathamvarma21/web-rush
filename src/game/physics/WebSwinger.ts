@@ -80,6 +80,12 @@ export class WebSwinger {
     this.gfx.clear();
     if (!this.constraint || !this.anchor) return;
 
+    // Follow dynamic moving anchors (e.g., moving crane hooks)
+    if (this.constraint.pointA) {
+      this.constraint.pointA.x = this.anchor.x;
+      this.constraint.pointA.y = this.anchor.y;
+    }
+
     const dx = body.position.x - this.anchor.x;
     const dy = body.position.y - this.anchor.y;
     const dist = Math.hypot(dx, dy) || 1;

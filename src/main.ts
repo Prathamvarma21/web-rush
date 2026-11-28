@@ -20,8 +20,6 @@ function preventBrowserGestures(): void {
     },
     { passive: false },
   );
-  const orient = (screen as unknown as { orientation?: { lock?: (mode: string) => Promise<void> } }).orientation;
-  orient?.lock?.('portrait')?.catch(() => {});
 }
 
 preventBrowserGestures();
@@ -72,10 +70,21 @@ const syncViewportSize = () => {
   const next = computeLogicalSize();
   if (game.scale.width !== next.width || game.scale.height !== next.height) {
     game.scale.setGameSize(next.width, next.height);
+    game.scale.refresh();
+    const active = game.scene.getScenes(true);
+    for (const sc of active) {
+      if (sc.scene.key !== 'GameScene' && sc.scene.key !== 'BootScene') {
+        sc.scene.restart();
+      }
+    }
   }
 };
 
 window.addEventListener('resize', () => {
   if (resizeTimer) window.clearTimeout(resizeTimer);
   resizeTimer = window.setTimeout(syncViewportSize, 60);
+});
+window.addEventListener('orientationchange', () => {
+  if (resizeTimer) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(syncViewportSize, 120);
 });

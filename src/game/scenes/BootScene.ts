@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { buildDerivedTexturesAndAnims, preloadAllGameAssets } from '../systems/AssetLoader';
+import { enforceMissionPreviewFilters, preloadMissionPreviews } from '../systems/MissionAssetLoader';
 import { hideNativeSplash, initNativePlatform } from '../../platform/capacitorBridge';
 import { AudioManager } from '../systems/AudioManager';
 
@@ -23,10 +24,12 @@ export class BootScene extends Phaser.Scene {
     });
 
     preloadAllGameAssets(this);
+    preloadMissionPreviews(this);
   }
 
   create(): void {
     buildDerivedTexturesAndAnims(this);
+    enforceMissionPreviewFilters(this);
     AudioManager.attach(this);
     void initNativePlatform().then(() => hideNativeSplash());
     this.scene.start('SplashScene');
