@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_W } from '../config/gameConfig';
+import { getSafeInsets } from '../config/viewport';
 
 export interface HudSnapshot {
   health: number;
@@ -15,6 +15,7 @@ export interface HudSnapshot {
 }
 
 export class HudOverlay {
+  private readonly scene: Phaser.Scene;
   private readonly container: Phaser.GameObjects.Container;
   private readonly healthFill: Phaser.GameObjects.Image;
   private readonly livesText: Phaser.GameObjects.BitmapText;
@@ -25,33 +26,37 @@ export class HudOverlay {
   private readonly timerText: Phaser.GameObjects.BitmapText;
   private readonly energyBar: Phaser.GameObjects.Rectangle;
   private readonly fillFullWidth: number;
+  private readonly onPause: () => void;
 
   constructor(scene: Phaser.Scene, onPause: () => void) {
+    this.scene = scene;
+    this.onPause = onPause;
     this.container = scene.add.container(0, 0).setScrollFactor(0).setDepth(95);
 
-    // Top-left: Hero Portrait + Health Bar + Remaining Lives + Web Energy
-    const portrait = scene.add.image(28, 28, 'hud_portrait').setScale(0.62).setScrollFactor(0);
-    const healthBg = scene.add.image(54, 17, 'hud_healthBg').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
-    this.healthFill = scene.add.image(54, 17, 'hud_healthFill').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
+    const safeTop = getSafeInsets(scene).top;
+    const w = scene.scale.width;
+
+    const portrait = scene.add.image(28, 28 + safeTop, 'hud_portrait').setScale(0.62).setScrollFactor(0);
+    const healthBg = scene.add.image(54, 17 + safeTop, 'hud_healthBg').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
+    this.healthFill = scene.add.image(54, 17 + safeTop, 'hud_healthFill').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
     this.fillFullWidth = this.healthFill.width;
-    const healthFrame = scene.add.image(52, 17, 'hud_healthFrame').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
+    const healthFrame = scene.add.image(52, 17 + safeTop, 'hud_healthFrame').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
 
-    const lifeIcon = scene.add.image(62, 39, 'hud_lifeIcon').setScale(0.55).setScrollFactor(0);
-    this.livesText = scene.add.bitmapText(76, 33, 'font', 'x3').setScale(1.1).setScrollFactor(0);
+    const lifeIcon = scene.add.image(62, 39 + safeTop, 'hud_lifeIcon').setScale(0.55).setScrollFactor(0);
+    this.livesText = scene.add.bitmapText(76, 33 + safeTop, 'font', 'x3').setScale(1.1).setScrollFactor(0);
 
-    const webIcon = scene.add.image(116, 39, 'hud_webEnergy').setScale(0.45).setScrollFactor(0);
-    const energyTrack = scene.add.rectangle(128, 39, 44, 6, 0x121828).setOrigin(0, 0.5).setScrollFactor(0);
-    this.energyBar = scene.add.rectangle(129, 39, 42, 4, 0x3ae8ff).setOrigin(0, 0.5).setScrollFactor(0);
+    const webIcon = scene.add.image(116, 39 + safeTop, 'hud_webEnergy').setScale(0.45).setScrollFactor(0);
+    const energyTrack = scene.add.rectangle(128, 39 + safeTop, 44, 6, 0x121828).setOrigin(0, 0.5).setScrollFactor(0);
+    this.energyBar = scene.add.rectangle(129, 39 + safeTop, 42, 4, 0x3ae8ff).setOrigin(0, 0.5).setScrollFactor(0);
 
     this.comboText = scene.add
-      .bitmapText(12, 56, 'font_big', '')
+      .bitmapText(12, 56 + safeTop, 'font_big', '')
       .setScale(0.75)
       .setScrollFactor(0)
       .setVisible(false);
 
-    // Top-right: Coins + Score + Distance + Timer/Target + Pause (with scrollFactor=0 for accurate hitTest!)
     const pauseBtn = scene.add
-      .image(GAME_W - 22, 24, 'hud_pauseIcon')
+      .image(w - 22, 24 + safeTop, 'hud_pauseIcon')
       .setScale(0.95)
       .setScrollFactor(0)
       .setInteractive(
@@ -59,14 +64,14 @@ export class HudOverlay {
         Phaser.Geom.Rectangle.Contains,
       );
     if (pauseBtn.input) pauseBtn.input.cursor = 'pointer';
-    pauseBtn.on('pointerdown', onPause);
+    pauseBtn.on('pointerdown', this.onPause);
 
-    const coinIcon = scene.add.image(GAME_W - 118, 20, 'hud_coinIcon').setScale(0.55).setScrollFactor(0);
-    this.coinsText = scene.add.bitmapText(GAME_W - 106, 14, 'font', '0').setOrigin(0, 0).setScrollFactor(0);
+    const coinIcon = scene.add.image(w - 118, 20 + safeTop, 'hud_coinIcon').setScale(0.55).setScrollFactor(0);
+    this.coinsText = scene.add.bitmapText(w - 106, 14 + safeTop, 'font', '0').setOrigin(0, 0).setScrollFactor(0);
 
-    this.scoreText = scene.add.bitmapText(GAME_W - 44, 14, 'font', '0').setOrigin(1, 0).setScrollFactor(0);
-    this.distText = scene.add.bitmapText(GAME_W - 44, 29, 'font', '0M').setOrigin(1, 0).setScrollFactor(0);
-    this.timerText = scene.add.bitmapText(GAME_W - 44, 44, 'font', '').setOrigin(1, 0).setScrollFactor(0);
+    this.scoreText = scene.add.bitmapText(w - 44, 14 + safeTop, 'font', '0').setOrigin(1, 0).setScrollFactor(0);
+    this.distText = scene.add.bitmapText(w - 44, 29 + safeTop, 'font', '0M').setOrigin(1, 0).setScrollFactor(0);
+    this.timerText = scene.add.bitmapText(w - 44, 44 + safeTop, 'font', '').setOrigin(1, 0).setScrollFactor(0);
 
     this.container.add([
       portrait,
@@ -86,6 +91,10 @@ export class HudOverlay {
       this.distText,
       this.timerText,
     ]);
+  }
+
+  getPauseTriggerY(): number {
+    return 84 + getSafeInsets(this.scene).top;
   }
 
   update(snap: HudSnapshot): void {

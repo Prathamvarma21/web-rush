@@ -27,7 +27,7 @@ export const PHYSICS = {
   webMaxLength: 245,
   webPumpForce: 0.00115,
   webReelSpeed: 1.6,
-  groundYKill: 980,
+  groundYKill: 1120,
 } as const;
 
 export interface StoryLevelDef {

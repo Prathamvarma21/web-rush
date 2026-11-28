@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_H, GAME_W, STORY_LEVELS, TIME_ATTACK_ROUTES } from '../config/gameConfig';
+import { STORY_LEVELS, TIME_ATTACK_ROUTES } from '../config/gameConfig';
+import { getSafeInsets, placeCoverBackdrop } from '../config/viewport';
 import { loadSave } from '../../storage/saveData';
 import { createPixelButton } from '../ui/MenuHelpers';
 import { AudioManager } from '../systems/AudioManager';
@@ -8,6 +9,7 @@ import { setPlatformCallbacks } from '../../platform/capacitorBridge';
 export class LevelSelectScene extends Phaser.Scene {
   private tab: 'story' | 'timeattack' = 'story';
   private listContainer!: Phaser.GameObjects.Container;
+  private safeTop = 0;
 
   constructor() {
     super('LevelSelectScene');
@@ -26,11 +28,13 @@ export class LevelSelectScene extends Phaser.Scene {
       },
     });
 
-    const bg = this.add.image(GAME_W / 2, GAME_H / 2, 'menu_levels_bg');
-    bg.setDisplaySize(GAME_W, GAME_H);
+    const w = this.scale.width;
+    this.safeTop = getSafeInsets(this).top;
+
+    placeCoverBackdrop(this, 'menu_levels_bg');
 
     const backBtn = this.add
-      .image(28, 30, 'ctrl_btnBack')
+      .image(28, 30 + this.safeTop, 'ctrl_btnBack')
       .setScale(0.75)
       .setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
@@ -38,7 +42,7 @@ export class LevelSelectScene extends Phaser.Scene {
       this.scene.start('MenuScene');
     });
 
-    this.add.bitmapText(GAME_W / 2, 26, 'font_big', 'SELECT MISSION').setOrigin(0.5).setScale(0.9);
+    this.add.bitmapText(w / 2, 26 + this.safeTop, 'font_big', 'SELECT MISSION').setOrigin(0.5).setScale(0.9);
 
     this.listContainer = this.add.container(0, 0);
     this.renderList();
@@ -47,11 +51,13 @@ export class LevelSelectScene extends Phaser.Scene {
   private renderList(): void {
     this.listContainer.removeAll(true);
     const save = loadSave();
+    const w = this.scale.width;
+    const h = this.scale.height;
 
     const storyTab = createPixelButton(
       this,
-      GAME_W / 2 - 74,
-      68,
+      w / 2 - 74,
+      68 + this.safeTop,
       'STORY (10)',
       () => {
         this.tab = 'story';
@@ -62,8 +68,8 @@ export class LevelSelectScene extends Phaser.Scene {
 
     const taTab = createPixelButton(
       this,
-      GAME_W / 2 + 74,
-      68,
+      w / 2 + 74,
+      68 + this.safeTop,
       'TIME ATTACK',
       () => {
         this.tab = 'timeattack';
@@ -74,13 +80,15 @@ export class LevelSelectScene extends Phaser.Scene {
     this.listContainer.add([storyTab, taTab]);
 
     if (this.tab === 'story') {
+      const startY = 114 + this.safeTop;
+      const stepY = Math.min(58, Math.floor((h - startY - 26) / 10));
       STORY_LEVELS.forEach((lvl, idx) => {
-        const y = 114 + idx * 50;
+        const y = startY + idx * stepY;
         const unlocked = lvl.id <= save.unlockedStoryLevel;
         const stars = save.storyStars[lvl.id] ?? 0;
 
         const panel = this.add
-          .image(GAME_W / 2, y, 'ctrl_menuButton')
+          .image(w / 2, y, 'ctrl_menuButton')
           .setScale(1.65, 0.92)
           .setTint(unlocked ? 0xffffff : 0x707888);
 
@@ -95,7 +103,7 @@ export class LevelSelectScene extends Phaser.Scene {
           .setTint(unlocked ? 0x9ae8f6 : 0xb0b8c8);
 
         const starStr = unlocked ? '★'.repeat(stars) + '☆'.repeat(3 - stars) : '---';
-        const starTxt = this.add.bitmapText(GAME_W - 34, y, 'font', starStr).setOrigin(1, 0.5).setTint(0xffd02c);
+        const starTxt = this.add.bitmapText(w - 34, y, 'font', starStr).setOrigin(1, 0.5).setTint(0xffd02c);
 
         if (unlocked) {
           panel.setInteractive({ useHandCursor: true });
@@ -108,23 +116,24 @@ export class LevelSelectScene extends Phaser.Scene {
         this.listContainer.add([panel, title, sub, starTxt]);
       });
     } else {
+      const baseTop = Math.round(h * 0.24) + this.safeTop;
       TIME_ATTACK_ROUTES.forEach((route, idx) => {
-        const y = 148 + idx * 102;
+        const y = baseTop + idx * 108;
         const bestMs = save.timeAttackBestMs[route.id];
         const panel = this.add
-          .image(GAME_W / 2, y, 'ctrl_menuPanel')
+          .image(w / 2, y, 'ctrl_menuPanel')
           .setScale(1.25, 0.72)
           .setInteractive({ useHandCursor: true });
 
-        const title = this.add.bitmapText(GAME_W / 2, y - 22, 'font_big', route.name.toUpperCase()).setOrigin(0.5).setScale(0.8);
+        const title = this.add.bitmapText(w / 2, y - 22, 'font_big', route.name.toUpperCase()).setOrigin(0.5).setScale(0.8);
         const info = this.add
-          .bitmapText(GAME_W / 2, y, 'font', `${route.targetDistance}M  |  LIMIT ${route.timeLimitSec}S  |  GOLD <= ${route.goldSec}S`)
+          .bitmapText(w / 2, y, 'font', `${route.targetDistance}M  |  LIMIT ${route.timeLimitSec}S  |  GOLD <= ${route.goldSec}S`)
           .setOrigin(0.5)
           .setScale(0.85)
           .setTint(0x9ae8f6);
         const bestTxt = this.add
           .bitmapText(
-            GAME_W / 2,
+            w / 2,
             y + 20,
             'font',
             bestMs ? `BEST: ${(bestMs / 1000).toFixed(2)}S` : 'NO RECORD YET',

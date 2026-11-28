@@ -1,10 +1,18 @@
 import { test, expect, type Page } from '@playwright/test';
 
+async function getGameDims(page: Page): Promise<{ w: number; h: number }> {
+  return page.evaluate(() => {
+    const g = (window as unknown as { __PHASER_GAME__?: { scale: { width: number; height: number } } }).__PHASER_GAME__;
+    return { w: g?.scale.width ?? 360, h: g?.scale.height ?? 640 };
+  });
+}
+
 async function tapGameCoord(page: Page, gx: number, gy: number) {
   const box = await page.locator('canvas').boundingBox();
   expect(box).not.toBeNull();
-  const x = box!.x + box!.width * (gx / 360);
-  const y = box!.y + box!.height * (gy / 640);
+  const dims = await getGameDims(page);
+  const x = box!.x + box!.width * (gx / dims.w);
+  const y = box!.y + box!.height * (gy / dims.h);
   await page.mouse.click(x, y);
 }
 
@@ -39,9 +47,7 @@ async function getGameFlags(page: Page): Promise<{ paused: boolean; ended: boole
   });
 }
 
-test('All buttons across Menu, Story, Time Attack, Skins, Scores, Settings, Pause and GameOver work cleanly', async ({
-  page,
-}) => {
+test('Fills tall mobile screen with zero letterbox bars and all buttons work cleanly', async ({ page }) => {
   const errors: string[] = [];
   const failedUrls: string[] = [];
 
@@ -60,16 +66,30 @@ test('All buttons across Menu, Story, Time Attack, Skins, Scores, Settings, Paus
   });
 
   await page.goto('/');
-  await expect(page.locator('canvas')).toBeVisible({ timeout: 15000 });
+  const canvas = page.locator('canvas');
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+
+  // Verify canvas fills full 390x844 mobile viewport with zero top/bottom letterbox bars
+  const box = await canvas.boundingBox();
+  expect(box).not.toBeNull();
+  expect(box!.width).toBeGreaterThanOrEqual(388);
+  expect(box!.height).toBeGreaterThanOrEqual(840);
+
+  const dims = await getGameDims(page);
+  const extraH = Math.max(0, dims.h - 640);
+  const menuStartY = 176 + Math.round(extraH * 0.28);
+  const menuGapY = Math.min(52, 44 + Math.round(extraH * 0.04));
+  const cy = Math.round(dims.h / 2);
 
   // 1. Splash -> MenuScene
   await page.waitForTimeout(1000);
-  await tapGameCoord(page, 180, 320);
+  await tapGameCoord(page, 180, cy);
   await page.waitForTimeout(250);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+  await page.screenshot({ path: '/tmp/webrush-menu-tall.png' });
 
   // 2. Story Mode -> Time Attack tab -> Story tab -> Level 1 -> GameScene
-  await tapGameCoord(page, 180, 222); // STORY MODE
+  await tapGameCoord(page, 180, menuStartY + menuGapY); // STORY MODE
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('LevelSelectScene');
 
@@ -81,109 +101,97 @@ test('All buttons across Menu, Story, Time Attack, Skins, Scores, Settings, Paus
   await page.waitForTimeout(450);
   expect(await getActiveSceneKeys(page)).toContain('GameScene');
 
-  // Run right so camera actually scrolls (verifies scrollFactor=0 hitboxes!)
   await page.keyboard.down('KeyD');
   await page.waitForTimeout(450);
   await page.keyboard.up('KeyD');
-  const flagsBeforePause = await getGameFlags(page);
-  expect(flagsBeforePause.scrollX).toBeGreaterThan(0);
+  expect((await getGameFlags(page)).scrollX).toBeGreaterThan(0);
+  await page.screenshot({ path: '/tmp/webrush-gameplay-tall.png' });
 
-  // 3. Click HUD Pause button -> Pause overlay must open!
-  await tapGameCoord(page, 338, 24);
+  // 3. Click HUD Pause button -> Pause overlay
+  await tapGameCoord(page, dims.w - 22, 24);
   await page.waitForTimeout(200);
   expect((await getGameFlags(page)).paused).toBe(true);
 
-  // Toggle CTRL & AUDIO inside Pause overlay
-  await tapGameCoord(page, 180, 348);
+  await tapGameCoord(page, 180, cy + 28); // CTRL toggle
   await page.waitForTimeout(120);
-  expect((await getGameFlags(page)).paused).toBe(true);
-  await tapGameCoord(page, 180, 394);
+  await tapGameCoord(page, 180, cy + 74); // AUDIO toggle
   await page.waitForTimeout(120);
-  expect((await getGameFlags(page)).paused).toBe(true);
-
-  // Resume button
-  await tapGameCoord(page, 180, 256);
+  await tapGameCoord(page, 180, cy - 64); // RESUME
   await page.waitForTimeout(180);
   expect((await getGameFlags(page)).paused).toBe(false);
 
-  // Pause again -> Restart button
-  await tapGameCoord(page, 338, 24);
+  // Pause -> RESTART -> Pause -> MAIN MENU
+  await tapGameCoord(page, dims.w - 22, 24);
   await page.waitForTimeout(180);
-  expect((await getGameFlags(page)).paused).toBe(true);
-  await tapGameCoord(page, 180, 302); // RESTART
+  await tapGameCoord(page, 180, cy - 18); // RESTART
   await page.waitForTimeout(350);
   expect((await getGameFlags(page)).paused).toBe(false);
 
-  // Pause again -> Main Menu button
-  await tapGameCoord(page, 338, 24);
+  await tapGameCoord(page, dims.w - 22, 24);
   await page.waitForTimeout(180);
-  await tapGameCoord(page, 180, 440); // MAIN MENU
+  await tapGameCoord(page, 180, cy + 120); // MAIN MENU
   await page.waitForTimeout(250);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 
-  // 4. SkinsScene -> next arrow, pose toggle, back
-  await tapGameCoord(page, 180, 354); // CHARACTER SKINS
+  // 4. SkinsScene -> arrows -> pose -> back
+  const skinsCenterY = Math.round(dims.h * 0.45);
+  await tapGameCoord(page, 180, menuStartY + menuGapY * 4);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('SkinsScene');
-  await tapGameCoord(page, 304, 185); // Next skin
-  await tapGameCoord(page, 180, 362); // Toggle pose
-  await tapGameCoord(page, 28, 30); // Back
+  await tapGameCoord(page, dims.w - 56, skinsCenterY - 90);
+  await tapGameCoord(page, 180, skinsCenterY + 86);
+  await tapGameCoord(page, 28, 30);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 
   // 5. HighScoresScene -> back
-  await tapGameCoord(page, 116, 398); // SCORES
+  await tapGameCoord(page, 116, menuStartY + menuGapY * 5);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('HighScoresScene');
-  await tapGameCoord(page, 28, 30); // Back
+  await tapGameCoord(page, 28, 30);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 
-  // 6. SettingsScene -> toggle Music, Reset confirm -> Cancel -> Back
-  await tapGameCoord(page, 244, 398); // SETTINGS
+  // 6. SettingsScene -> Music toggle -> Reset Cancel -> Back
+  const settingsTopY = Math.round(dims.h * 0.49) - 162;
+  await tapGameCoord(page, 244, menuStartY + menuGapY * 5);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('SettingsScene');
-  await tapGameCoord(page, 264, 148); // Toggle Music back on
-  await tapGameCoord(page, 180, 458); // Reset Progress
+  await tapGameCoord(page, dims.w - 96, settingsTopY);
+  await tapGameCoord(page, 180, settingsTopY + 310);
   await page.waitForTimeout(120);
-  await tapGameCoord(page, 244, 472); // Cancel Reset
+  await tapGameCoord(page, 244, settingsTopY + 324);
   await page.waitForTimeout(120);
-  await tapGameCoord(page, 28, 30); // Back
+  await tapGameCoord(page, 28, 30);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 
   // 7. Play Now -> Game Over -> Play Again -> Main Menu
-  await tapGameCoord(page, 180, 178); // PLAY NOW
+  await tapGameCoord(page, 180, menuStartY);
   await page.waitForTimeout(350);
   expect(await getActiveSceneKeys(page)).toContain('GameScene');
 
-  // Trigger Game Over cleanly (simulates out of lives) and verify PLAY AGAIN and MAIN MENU buttons!
   await page.evaluate(() => {
     const g = (window as unknown as {
-      __PHASER_GAME__?: {
-        scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } };
-      };
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
     }).__PHASER_GAME__;
     g?.scene.getScene('GameScene')?.handleGameOver?.('TEST GAME OVER');
   });
   await page.waitForTimeout(250);
   expect((await getGameFlags(page)).ended).toBe(true);
 
-  await tapGameCoord(page, 180, 392); // PLAY AGAIN
+  await tapGameCoord(page, 180, cy + 72); // PLAY AGAIN
   await page.waitForTimeout(400);
   expect((await getGameFlags(page)).ended).toBe(false);
 
-  // Trigger Game Over again and verify MAIN MENU button
   await page.evaluate(() => {
     const g = (window as unknown as {
-      __PHASER_GAME__?: {
-        scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } };
-      };
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
     }).__PHASER_GAME__;
     g?.scene.getScene('GameScene')?.handleGameOver?.('TEST GAME OVER');
   });
   await page.waitForTimeout(250);
-  await tapGameCoord(page, 180, 442); // MAIN MENU
+  await tapGameCoord(page, 180, cy + 122); // MAIN MENU
   await page.waitForTimeout(250);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 

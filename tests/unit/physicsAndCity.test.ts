@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { PHYSICS, STORY_LEVELS, TIME_ATTACK_ROUTES } from '../../src/game/config/gameConfig';
+import { computeLogicalSize } from '../../src/game/config/viewport';
 import { computeInitialRopeLength, selectBestAnchor, type WebAnchor } from '../../src/game/physics/webAnchorMath';
 import { planNextBuilding, seededRng } from '../../src/game/generators/cityMath';
 
@@ -53,5 +54,11 @@ describe('Procedural city route reachability & mode definitions', () => {
     expect(STORY_LEVELS[0].name).toBe('Rooftop Training');
     expect(STORY_LEVELS[9].name).toBe('City Guardian');
     expect(TIME_ATTACK_ROUTES).toHaveLength(3);
+  });
+
+  it('adapts logical portrait viewport height to tall Android screens without bars', () => {
+    expect(computeLogicalSize(1080, 1920)).toEqual({ width: 360, height: 640 });
+    expect(computeLogicalSize(1080, 2400)).toEqual({ width: 360, height: 800 });
+    expect(computeLogicalSize(1280, 720)).toEqual({ width: 360, height: 640 });
   });
 });

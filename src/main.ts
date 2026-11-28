@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
-import { GAME_H, GAME_W, PHYSICS } from './game/config/gameConfig';
+import { PHYSICS } from './game/config/gameConfig';
+import { computeLogicalSize } from './game/config/viewport';
 import { BootScene } from './game/scenes/BootScene';
 import { SplashScene } from './game/scenes/SplashScene';
 import { MenuScene } from './game/scenes/MenuScene';
@@ -19,7 +20,6 @@ function preventBrowserGestures(): void {
     },
     { passive: false },
   );
-  // Attempt portrait orientation lock on supporting mobile browsers
   const orient = (screen as unknown as { orientation?: { lock?: (mode: string) => Promise<void> } }).orientation;
   orient?.lock?.('portrait')?.catch(() => {});
 }
@@ -27,11 +27,13 @@ function preventBrowserGestures(): void {
 preventBrowserGestures();
 registerPwaServiceWorker();
 
+const initialSize = computeLogicalSize();
+
 const config: Phaser.Types.Core.GameConfig = {
   type: Phaser.AUTO,
   parent: 'game-root',
-  width: GAME_W,
-  height: GAME_H,
+  width: initialSize.width,
+  height: initialSize.height,
   backgroundColor: '#0e1322',
   pixelArt: true,
   roundPixels: true,
@@ -64,3 +66,16 @@ const config: Phaser.Types.Core.GameConfig = {
 
 const game = new Phaser.Game(config);
 (window as unknown as { __PHASER_GAME__?: Phaser.Game }).__PHASER_GAME__ = game;
+
+let resizeTimer: number | undefined;
+const syncViewportSize = () => {
+  const next = computeLogicalSize();
+  if (game.scale.width !== next.width || game.scale.height !== next.height) {
+    game.scale.setGameSize(next.width, next.height);
+  }
+};
+
+window.addEventListener('resize', () => {
+  if (resizeTimer) window.clearTimeout(resizeTimer);
+  resizeTimer = window.setTimeout(syncViewportSize, 60);
+});

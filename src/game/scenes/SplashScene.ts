@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_H, GAME_W } from '../config/gameConfig';
+import { getSafeInsets, placeCoverBackdrop } from '../config/viewport';
 import { AudioManager } from '../systems/AudioManager';
 
 export class SplashScene extends Phaser.Scene {
@@ -11,22 +11,25 @@ export class SplashScene extends Phaser.Scene {
 
   create(): void {
     AudioManager.attach(this);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const safe = getSafeInsets(this);
 
-    const bg = this.add.image(GAME_W / 2, GAME_H / 2, 'splash_screen');
-    bg.setDisplaySize(GAME_W, GAME_H);
+    placeCoverBackdrop(this, 'splash_screen');
 
-    const logo = this.add.image(GAME_W / 2, 108, 'logo_web_rush').setScale(0.28);
+    const logoTop = Math.max(96, safe.top + h * 0.16);
+    const logo = this.add.image(w / 2, logoTop - 10, 'logo_web_rush').setScale(0.28);
     logo.setAlpha(0);
     this.tweens.add({
       targets: logo,
       alpha: 1,
-      y: 118,
+      y: logoTop,
       duration: 450,
       ease: 'Quad.Out',
     });
 
     const prompt = this.add
-      .bitmapText(GAME_W / 2, GAME_H - 62, 'font', 'TAP OR PRESS ANY KEY')
+      .bitmapText(w / 2, h - Math.max(58, safe.bottom + 42), 'font', 'TAP OR PRESS ANY KEY')
       .setOrigin(0.5)
       .setScale(1.15);
     this.tweens.add({

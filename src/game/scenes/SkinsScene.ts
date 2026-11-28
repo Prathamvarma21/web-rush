@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_H, GAME_W } from '../config/gameConfig';
+import { getSafeInsets, placeCoverBackdrop } from '../config/viewport';
 import { SKINS } from '../config/skins';
 import { loadSave, writeSave } from '../../storage/saveData';
 import { ensureSkinHeroAssets, heroAnimKey, heroSheetKey } from '../systems/AssetLoader';
@@ -15,6 +15,7 @@ export class SkinsScene extends Phaser.Scene {
   private descTxt!: Phaser.GameObjects.BitmapText;
   private walletTxt!: Phaser.GameObjects.BitmapText;
   private actionContainer!: Phaser.GameObjects.Container;
+  private centerY = 300;
 
   constructor() {
     super('SkinsScene');
@@ -32,28 +33,32 @@ export class SkinsScene extends Phaser.Scene {
     const save = loadSave();
     this.index = Math.max(0, SKINS.findIndex((s) => s.id === save.selectedSkin));
 
-    const bg = this.add.image(GAME_W / 2, GAME_H / 2, 'menu_levels_bg');
-    bg.setDisplaySize(GAME_W, GAME_H);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const safeTop = getSafeInsets(this).top;
+    this.centerY = Math.round(h * 0.45);
 
-    const backBtn = this.add.image(28, 30, 'ctrl_btnBack').setScale(0.75).setInteractive({ useHandCursor: true });
+    placeCoverBackdrop(this, 'menu_levels_bg');
+
+    const backBtn = this.add.image(28, 30 + safeTop, 'ctrl_btnBack').setScale(0.75).setInteractive({ useHandCursor: true });
     backBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.scene.start('MenuScene');
     });
 
-    this.add.bitmapText(GAME_W / 2, 28, 'font_big', 'HERO SKINS').setOrigin(0.5).setScale(0.95);
+    this.add.bitmapText(w / 2, 28 + safeTop, 'font_big', 'HERO SKINS').setOrigin(0.5).setScale(0.95);
 
-    this.add.image(GAME_W - 76, 28, 'hud_coinIcon').setScale(0.6);
-    this.walletTxt = this.add.bitmapText(GAME_W - 60, 21, 'font', `${save.coins}`).setScale(1.15);
+    this.add.image(w - 76, 28 + safeTop, 'hud_coinIcon').setScale(0.6);
+    this.walletTxt = this.add.bitmapText(w - 60, 21 + safeTop, 'font', `${save.coins}`).setScale(1.15);
 
-    this.add.image(GAME_W / 2, 236, 'ctrl_menuPanel').setScale(1.22, 1.55);
+    this.add.image(w / 2, this.centerY - 40, 'ctrl_menuPanel').setScale(1.22, 1.55);
 
-    this.previewSprite = this.add.sprite(GAME_W / 2, 185, 'hero_idle', 0).setScale(2.2);
-    this.nameTxt = this.add.bitmapText(GAME_W / 2, 268, 'font_big', '').setOrigin(0.5).setScale(0.95);
-    this.descTxt = this.add.bitmapText(GAME_W / 2, 298, 'font', '').setOrigin(0.5).setScale(1.0);
+    this.previewSprite = this.add.sprite(w / 2, this.centerY - 90, 'hero_idle', 0).setScale(2.2);
+    this.nameTxt = this.add.bitmapText(w / 2, this.centerY - 8, 'font_big', '').setOrigin(0.5).setScale(0.95);
+    this.descTxt = this.add.bitmapText(w / 2, this.centerY + 22, 'font', '').setOrigin(0.5).setScale(1.0);
 
-    const prevBtn = this.add.image(56, 185, 'ctrl_btnLeft').setScale(0.9).setInteractive({ useHandCursor: true });
-    const nextBtn = this.add.image(GAME_W - 56, 185, 'ctrl_btnRight').setScale(0.9).setInteractive({ useHandCursor: true });
+    const prevBtn = this.add.image(56, this.centerY - 90, 'ctrl_btnLeft').setScale(0.9).setInteractive({ useHandCursor: true });
+    const nextBtn = this.add.image(w - 56, this.centerY - 90, 'ctrl_btnRight').setScale(0.9).setInteractive({ useHandCursor: true });
     prevBtn.on('pointerdown', () => {
       AudioManager.playSfx('click');
       this.index = (this.index - 1 + SKINS.length) % SKINS.length;
@@ -65,11 +70,10 @@ export class SkinsScene extends Phaser.Scene {
       this.refresh();
     });
 
-    // Toggle preview animation pose
     createPixelButton(
       this,
-      GAME_W / 2,
-      362,
+      w / 2,
+      this.centerY + 86,
       'POSE: IDLE / RUN / SWING',
       () => {
         this.previewMode =
@@ -86,6 +90,7 @@ export class SkinsScene extends Phaser.Scene {
   private refresh(): void {
     const save = loadSave();
     const skin = SKINS[this.index];
+    const w = this.scale.width;
     ensureSkinHeroAssets(this, skin.id);
 
     this.walletTxt.setText(`${save.coins}`);
@@ -105,18 +110,19 @@ export class SkinsScene extends Phaser.Scene {
 
     const unlocked = save.unlockedSkins.includes(skin.id);
     const equipped = save.selectedSkin === skin.id;
+    const actionY = this.centerY + 154;
 
     if (equipped) {
       const badge = this.add
-        .bitmapText(GAME_W / 2, 432, 'font_big', 'EQUIPPED')
+        .bitmapText(w / 2, actionY, 'font_big', 'EQUIPPED')
         .setOrigin(0.5)
         .setTint(0x68ff9a);
       this.actionContainer.add(badge);
     } else if (unlocked) {
       const btn = createPixelButton(
         this,
-        GAME_W / 2,
-        432,
+        w / 2,
+        actionY,
         'EQUIP SUIT',
         () => {
           const cur = loadSave();
@@ -132,8 +138,8 @@ export class SkinsScene extends Phaser.Scene {
       const canBuy = save.coins >= cost;
       const btn = createPixelButton(
         this,
-        GAME_W / 2,
-        432,
+        w / 2,
+        actionY,
         `UNLOCK (${cost} COINS)`,
         () => {
           const cur = loadSave();
@@ -150,7 +156,7 @@ export class SkinsScene extends Phaser.Scene {
       this.actionContainer.add(btn);
     } else {
       const lockTxt = this.add
-        .bitmapText(GAME_W / 2, 432, 'font', 'UNLOCK VIA ACHIEVEMENT')
+        .bitmapText(w / 2, actionY, 'font', 'UNLOCK VIA ACHIEVEMENT')
         .setOrigin(0.5)
         .setTint(0xffaa60);
       this.actionContainer.add(lockTxt);

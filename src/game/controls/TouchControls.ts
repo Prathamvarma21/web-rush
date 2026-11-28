@@ -1,6 +1,6 @@
 import Phaser from 'phaser';
 import type { ControlMode } from '../config/gameConfig';
-import { GAME_H, GAME_W } from '../config/gameConfig';
+import { getSafeInsets } from '../config/viewport';
 import type { HeroInputState } from '../entities/Hero';
 
 interface TouchButton {
@@ -71,13 +71,18 @@ export class TouchControls {
     this.container.removeAll(true);
     this.buttons.length = 0;
 
+    const w = this.scene.scale.width;
+    const h = this.scene.scale.height;
+    const safeBottom = getSafeInsets(this.scene).bottom;
+
     if (this.controlMode === 'onetouch') {
       const hint = this.scene.add
-        .bitmapText(GAME_W / 2, GAME_H - 22, 'font', 'TAP LEFT: JUMP  |  HOLD RIGHT: WEB SWING')
+        .bitmapText(w / 2, h - 22 - safeBottom, 'font', 'TAP LEFT: JUMP  |  HOLD RIGHT: WEB SWING')
         .setOrigin(0.5)
+        .setScrollFactor(0)
         .setAlpha(0.75);
-      const jumpBadge = this.scene.add.image(52, GAME_H - 64, 'ctrl_btnJump').setAlpha(0.65);
-      const webBadge = this.scene.add.image(GAME_W - 52, GAME_H - 64, 'ctrl_btnWeb').setAlpha(0.72);
+      const jumpBadge = this.scene.add.image(52, h - 64 - safeBottom, 'ctrl_btnJump').setScrollFactor(0).setAlpha(0.65);
+      const webBadge = this.scene.add.image(w - 52, h - 64 - safeBottom, 'ctrl_btnWeb').setScrollFactor(0).setAlpha(0.72);
       this.container.add([hint, jumpBadge, webBadge]);
       return;
     }
@@ -94,26 +99,31 @@ export class TouchControls {
       this.container.add(sprite);
     };
 
-    const yBottom = GAME_H - 52;
+    const yBottom = h - 52 - safeBottom;
     addBtn(42, yBottom, 'ctrl_btnLeft', 'left', 1.08);
     addBtn(104, yBottom, 'ctrl_btnRight', 'right', 1.08);
     addBtn(73, yBottom - 54, 'ctrl_btnUp', 'up', 0.96);
 
-    addBtn(GAME_W - 106, yBottom, 'ctrl_btnJump', 'jump', 1.08);
-    addBtn(GAME_W - 44, yBottom - 16, 'ctrl_btnWeb', 'web', 1.15);
+    addBtn(w - 106, yBottom, 'ctrl_btnJump', 'jump', 1.08);
+    addBtn(w - 44, yBottom - 16, 'ctrl_btnWeb', 'web', 1.15);
+  }
+
+  refreshLayout(): void {
+    this.buildTouchLayout();
   }
 
   private bindPointerTracking(): void {
     const syncButtons = () => {
       if (!this.enabled) return;
       const pointers = this.scene.input.manager.pointers;
+      const w = this.scene.scale.width;
+      const topGuard = 84 + getSafeInsets(this.scene).top;
       if (this.controlMode === 'onetouch') {
         this.oneTouchPointers.clear();
         for (const p of pointers) {
           if (!p.isDown) continue;
-          // Ignore top HUD region (pause button)
-          if (p.y < 84) continue;
-          if (p.x < GAME_W * 0.42) {
+          if (p.y < topGuard) continue;
+          if (p.x < w * 0.42) {
             this.oneTouchPointers.set(p.id, 'jump');
           } else {
             this.oneTouchPointers.set(p.id, 'web');
@@ -141,7 +151,9 @@ export class TouchControls {
     this.onPointerSyncCb = syncButtons;
     this.onPointerDownCb = (p: Phaser.Input.Pointer) => {
       syncButtons();
-      if (this.enabled && this.controlMode === 'onetouch' && p.y >= 84 && p.x < GAME_W * 0.42) {
+      const w = this.scene.scale.width;
+      const topGuard = 84 + getSafeInsets(this.scene).top;
+      if (this.enabled && this.controlMode === 'onetouch' && p.y >= topGuard && p.x < w * 0.42) {
         this.pendingJump = true;
       }
     };

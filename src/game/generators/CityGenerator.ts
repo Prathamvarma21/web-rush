@@ -200,8 +200,8 @@ export class CityGenerator {
       const img = this.scene.add.image(plan.x, plan.roofY, texKey).setOrigin(0, 0).setTint(tint).setDepth(5);
       visuals.push(img);
 
-      // Extend below screen bottom so tall falls always show solid brick walls
-      const padH = 320;
+      // Extend below screen bottom so tall screens/falls always show solid brick walls
+      const padH = 540;
       const fill = this.scene.add
         .tileSprite(plan.x + 4, plan.roofY + plan.height, plan.width - 8, padH, 'tile_brick_wall')
         .setOrigin(0, 0)

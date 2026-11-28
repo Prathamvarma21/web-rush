@@ -1,7 +1,5 @@
 import Phaser from 'phaser';
 import {
-  GAME_H,
-  GAME_W,
   PHYSICS,
   STORY_LEVELS,
   TIME_ATTACK_ROUTES,
@@ -9,6 +7,7 @@ import {
   type StoryLevelDef,
   type TimeAttackRouteDef,
 } from '../config/gameConfig';
+import { placeCoverBackdrop } from '../config/viewport';
 import { THEMES } from '../config/themes';
 import { loadSave, recordHighScore, unlockAchievement, writeSave } from '../../storage/saveData';
 import { setPlatformCallbacks, triggerHaptic } from '../../platform/capacitorBridge';
@@ -129,9 +128,12 @@ export class GameScene extends Phaser.Scene {
     });
 
     const cam = this.cameras.main;
+    const viewH = this.scale.height;
     cam.setRoundPixels(true);
     cam.scrollX = this.hero.sprite.x - 100;
-    cam.scrollY = this.hero.sprite.y - GAME_H * 0.56;
+    cam.scrollY = this.hero.sprite.y - viewH * 0.56;
+
+    this.scale.on('resize', this.onScaleResize, this);
 
     setPlatformCallbacks({
       onPauseRequested: () => {
@@ -327,9 +329,11 @@ export class GameScene extends Phaser.Scene {
     }
 
     // Smooth camera follow with look-ahead
+    const w = this.scale.width;
+    const h = this.scale.height;
     const lookAheadX = this.hero.getFacing() * 68 + Phaser.Math.Clamp(this.hero.body.velocity.x * 7, -30, 56);
-    const targetCamX = Math.max(0, this.hero.sprite.x + lookAheadX - GAME_W * 0.42);
-    const targetCamY = Phaser.Math.Clamp(this.hero.sprite.y - GAME_H * 0.56, -180, 290);
+    const targetCamX = Math.max(0, this.hero.sprite.x + lookAheadX - w * 0.42);
+    const targetCamY = Phaser.Math.Clamp(this.hero.sprite.y - h * 0.56, -240, 320);
     cam.scrollX = Phaser.Math.Linear(cam.scrollX, targetCamX, 0.1);
     cam.scrollY = Phaser.Math.Linear(cam.scrollY, targetCamY, 0.085);
 
@@ -393,17 +397,15 @@ export class GameScene extends Phaser.Scene {
     const save = loadSave();
 
     this.closeOverlay();
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cy = Math.round(h / 2);
     const cont = this.add.container(0, 0).setScrollFactor(0).setDepth(120);
-    const bg = this.add
-      .image(GAME_W / 2, GAME_H / 2, 'menu_gameover_bg')
-      .setAlpha(0.94)
-      .setScrollFactor(0)
-      .setInteractive();
-    bg.setDisplaySize(GAME_W, GAME_H);
-    const panel = this.add.image(GAME_W / 2, 320, 'ctrl_menuPanel').setScale(1.24, 2.35).setScrollFactor(0);
+    const bg = placeCoverBackdrop(this, 'menu_gameover_bg').setAlpha(0.94).setScrollFactor(0).setInteractive();
+    const panel = this.add.image(w / 2, cy, 'ctrl_menuPanel').setScale(1.24, 2.35).setScrollFactor(0);
 
-    const title = this.add.bitmapText(GAME_W / 2, 198, 'font_big', 'GAME OVER').setOrigin(0.5).setScale(1.2).setTint(0xff6b6b).setScrollFactor(0);
-    const sub = this.add.bitmapText(GAME_W / 2, 228, 'font', reason).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
+    const title = this.add.bitmapText(w / 2, cy - 122, 'font_big', 'GAME OVER').setOrigin(0.5).setScale(1.2).setTint(0xff6b6b).setScrollFactor(0);
+    const sub = this.add.bitmapText(w / 2, cy - 92, 'font', reason).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
 
     const stats = [
       `FINAL SCORE: ${Math.round(this.runScore)}`,
@@ -412,21 +414,21 @@ export class GameScene extends Phaser.Scene {
       `BEST SCORE: ${save.bestEndlessScore}${isNewBest ? ' (NEW!)' : ''}`,
     ];
     const statNodes = stats.map((line, i) =>
-      this.add.bitmapText(GAME_W / 2, 268 + i * 24, 'font', line).setOrigin(0.5).setScale(1.1).setScrollFactor(0),
+      this.add.bitmapText(w / 2, cy - 52 + i * 24, 'font', line).setOrigin(0.5).setScale(1.1).setScrollFactor(0),
     );
 
     const retry = createPixelButton(
       this,
-      GAME_W / 2,
-      392,
+      w / 2,
+      cy + 72,
       'PLAY AGAIN',
       () => this.scene.restart({ mode: this.mode, levelId: this.storyDef?.id, routeId: this.taDef?.id }),
       { scaleX: 1.05, scaleY: 0.85, tint: 0xffd27a, scrollFactor: 0 },
     );
     const menu = createPixelButton(
       this,
-      GAME_W / 2,
-      442,
+      w / 2,
+      cy + 122,
       'MAIN MENU',
       () => this.scene.start('MenuScene'),
       { scaleX: 1.05, scaleY: 0.85, scrollFactor: 0 },
@@ -475,12 +477,15 @@ export class GameScene extends Phaser.Scene {
     this.persistRunStats();
 
     this.closeOverlay();
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cy = Math.round(h / 2);
     const cont = this.add.container(0, 0).setScrollFactor(0).setDepth(120);
-    const dim = this.add.rectangle(0, 0, GAME_W, GAME_H, 0x081020, 0.72).setOrigin(0, 0).setScrollFactor(0).setInteractive();
-    const panel = this.add.image(GAME_W / 2, 320, 'ctrl_menuPanel').setScale(1.24, 2.2).setScrollFactor(0);
-    const title = this.add.bitmapText(GAME_W / 2, 212, 'font_big', headline).setOrigin(0.5).setScale(1.05).setTint(0xffd02c).setScrollFactor(0);
-    const detTxt = this.add.bitmapText(GAME_W / 2, 256, 'font', detail).setOrigin(0.5).setScale(1.15).setScrollFactor(0);
-    const coinTxt = this.add.bitmapText(GAME_W / 2, 286, 'font', `COINS: +${this.runCoins}`).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
+    const dim = this.add.rectangle(0, 0, w, h, 0x081020, 0.72).setOrigin(0, 0).setScrollFactor(0).setInteractive();
+    const panel = this.add.image(w / 2, cy, 'ctrl_menuPanel').setScale(1.24, 2.2).setScrollFactor(0);
+    const title = this.add.bitmapText(w / 2, cy - 108, 'font_big', headline).setOrigin(0.5).setScale(1.05).setTint(0xffd02c).setScrollFactor(0);
+    const detTxt = this.add.bitmapText(w / 2, cy - 64, 'font', detail).setOrigin(0.5).setScale(1.15).setScrollFactor(0);
+    const coinTxt = this.add.bitmapText(w / 2, cy - 34, 'font', `COINS: +${this.runCoins}`).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
 
     const nodes: Phaser.GameObjects.GameObject[] = [dim, panel, title, detTxt, coinTxt];
     if (this.storyDef && this.storyDef.id < STORY_LEVELS.length) {
@@ -488,8 +493,8 @@ export class GameScene extends Phaser.Scene {
       nodes.push(
         createPixelButton(
           this,
-          GAME_W / 2,
-          354,
+          w / 2,
+          cy + 34,
           'NEXT LEVEL',
           () => this.scene.restart({ mode: 'story', levelId: nextId }),
           { scaleX: 1.05, scaleY: 0.85, tint: 0x68ff9a, scrollFactor: 0 },
@@ -499,8 +504,8 @@ export class GameScene extends Phaser.Scene {
       nodes.push(
         createPixelButton(
           this,
-          GAME_W / 2,
-          354,
+          w / 2,
+          cy + 34,
           'PLAY AGAIN',
           () => this.scene.restart({ mode: this.mode, levelId: this.storyDef?.id, routeId: this.taDef?.id }),
           { scaleX: 1.05, scaleY: 0.85, tint: 0xffd27a, scrollFactor: 0 },
@@ -508,7 +513,7 @@ export class GameScene extends Phaser.Scene {
       );
     }
     nodes.push(
-      createPixelButton(this, GAME_W / 2, 404, 'MAIN MENU', () => this.scene.start('MenuScene'), {
+      createPixelButton(this, w / 2, cy + 84, 'MAIN MENU', () => this.scene.start('MenuScene'), {
         scaleX: 1.05,
         scaleY: 0.85,
         scrollFactor: 0,
@@ -527,12 +532,15 @@ export class GameScene extends Phaser.Scene {
 
     this.closeOverlay(true);
     const save = loadSave();
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const cy = Math.round(h / 2);
     const cont = this.add.container(0, 0).setScrollFactor(0).setDepth(120);
-    const dim = this.add.rectangle(0, 0, GAME_W, GAME_H, 0x060c18, 0.72).setOrigin(0, 0).setScrollFactor(0).setInteractive();
-    const panel = this.add.image(GAME_W / 2, 320, 'ctrl_menuPanel').setScale(1.2, 2.3).setScrollFactor(0);
-    const title = this.add.bitmapText(GAME_W / 2, 206, 'font_big', 'PAUSED').setOrigin(0.5).setScale(1.1).setScrollFactor(0);
+    const dim = this.add.rectangle(0, 0, w, h, 0x060c18, 0.72).setOrigin(0, 0).setScrollFactor(0).setInteractive();
+    const panel = this.add.image(w / 2, cy, 'ctrl_menuPanel').setScale(1.2, 2.3).setScrollFactor(0);
+    const title = this.add.bitmapText(w / 2, cy - 114, 'font_big', 'PAUSED').setOrigin(0.5).setScale(1.1).setScrollFactor(0);
 
-    const resumeBtn = createPixelButton(this, GAME_W / 2, 256, 'RESUME', () => this.closeOverlay(), {
+    const resumeBtn = createPixelButton(this, w / 2, cy - 64, 'RESUME', () => this.closeOverlay(), {
       scaleX: 1.05,
       scaleY: 0.82,
       tint: 0x68ff9a,
@@ -540,8 +548,8 @@ export class GameScene extends Phaser.Scene {
     });
     const restartBtn = createPixelButton(
       this,
-      GAME_W / 2,
-      302,
+      w / 2,
+      cy - 18,
       'RESTART',
       () => {
         this.closeOverlay();
@@ -551,8 +559,8 @@ export class GameScene extends Phaser.Scene {
     );
     const ctrlBtn = createPixelButton(
       this,
-      GAME_W / 2,
-      348,
+      w / 2,
+      cy + 28,
       `CTRL: ${save.settings.controlMode.toUpperCase()}`,
       () => {
         const s = loadSave();
@@ -565,8 +573,8 @@ export class GameScene extends Phaser.Scene {
     );
     const audioBtn = createPixelButton(
       this,
-      GAME_W / 2,
-      394,
+      w / 2,
+      cy + 74,
       `AUDIO: ${save.settings.music ? 'ON' : 'OFF'}`,
       () => {
         const s = loadSave();
@@ -581,8 +589,8 @@ export class GameScene extends Phaser.Scene {
     );
     const menuBtn = createPixelButton(
       this,
-      GAME_W / 2,
-      440,
+      w / 2,
+      cy + 120,
       'MAIN MENU',
       () => this.scene.start('MenuScene'),
       { scaleX: 1.05, scaleY: 0.82, tint: 0xff8a8a, scrollFactor: 0 },
@@ -631,7 +639,13 @@ export class GameScene extends Phaser.Scene {
     });
   }
 
+  private onScaleResize(gameSize: Phaser.Structs.Size): void {
+    this.parallax?.resize(gameSize.width, gameSize.height);
+    this.touch?.refreshLayout();
+  }
+
   private cleanup(): void {
+    this.scale.off('resize', this.onScaleResize, this);
     setPlatformCallbacks({});
     this.webSwinger?.destroy();
     this.cityGen?.destroy();

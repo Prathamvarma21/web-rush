@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { GAME_H, GAME_W } from '../config/gameConfig';
+import { getSafeInsets, placeCoverBackdrop } from '../config/viewport';
 import { createPixelButton } from '../ui/MenuHelpers';
 import { AudioManager } from '../systems/AudioManager';
 import { loadSave } from '../../storage/saveData';
@@ -16,13 +16,18 @@ export class MenuScene extends Phaser.Scene {
       onBackButton: () => false,
     });
 
-    const bg = this.add.image(GAME_W / 2, GAME_H / 2, 'menu_main_bg');
-    bg.setDisplaySize(GAME_W, GAME_H);
+    const w = this.scale.width;
+    const h = this.scale.height;
+    const safe = getSafeInsets(this);
+    const extraH = Math.max(0, h - 640);
 
-    const logo = this.add.image(GAME_W / 2, 86, 'logo_web_rush').setScale(0.29);
+    placeCoverBackdrop(this, 'menu_main_bg');
+
+    const logoY = 82 + safe.top + Math.round(extraH * 0.16);
+    const logo = this.add.image(w / 2, logoY, 'logo_web_rush').setScale(0.29);
     this.tweens.add({
       targets: logo,
-      y: 90,
+      y: logoY + 4,
       duration: 1400,
       yoyo: true,
       repeat: -1,
@@ -30,17 +35,15 @@ export class MenuScene extends Phaser.Scene {
     });
 
     const save = loadSave();
-    const coinBadge = this.add.image(GAME_W - 76, 22, 'hud_coinIcon').setScale(0.6);
-    const coinTxt = this.add.bitmapText(GAME_W - 60, 15, 'font', `${save.coins}`).setScale(1.15);
-    void coinBadge;
-    void coinTxt;
+    this.add.image(w - 76, 22 + safe.top, 'hud_coinIcon').setScale(0.6);
+    this.add.bitmapText(w - 60, 15 + safe.top, 'font', `${save.coins}`).setScale(1.15);
 
-    const startY = 178;
-    const gapY = 44;
+    const startY = 176 + safe.top + Math.round(extraH * 0.28);
+    const gapY = Math.min(52, 44 + Math.round(extraH * 0.04));
 
     createPixelButton(
       this,
-      GAME_W / 2,
+      w / 2,
       startY,
       'PLAY NOW',
       () => this.scene.start('GameScene', { mode: 'endless' }),
@@ -48,7 +51,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2,
+      w / 2,
       startY + gapY,
       'STORY MODE',
       () => this.scene.start('LevelSelectScene', { tab: 'story' }),
@@ -56,7 +59,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2,
+      w / 2,
       startY + gapY * 2,
       'ENDLESS CITY',
       () => this.scene.start('GameScene', { mode: 'endless' }),
@@ -64,7 +67,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2,
+      w / 2,
       startY + gapY * 3,
       'TIME ATTACK',
       () => this.scene.start('LevelSelectScene', { tab: 'timeattack' }),
@@ -72,7 +75,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2,
+      w / 2,
       startY + gapY * 4,
       'CHARACTER SKINS',
       () => this.scene.start('SkinsScene'),
@@ -80,7 +83,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2 - 64,
+      w / 2 - 64,
       startY + gapY * 5,
       'SCORES',
       () => this.scene.start('HighScoresScene'),
@@ -88,7 +91,7 @@ export class MenuScene extends Phaser.Scene {
     );
     createPixelButton(
       this,
-      GAME_W / 2 + 64,
+      w / 2 + 64,
       startY + gapY * 5,
       'SETTINGS',
       () => this.scene.start('SettingsScene'),
