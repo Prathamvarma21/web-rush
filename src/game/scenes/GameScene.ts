@@ -10,12 +10,16 @@ import {
 import { placeCoverBackdrop } from '../config/viewport';
 import { THEMES } from '../config/themes';
 import { getMissionConfig } from '../config/missionConfig';
-import { unloadUnusedMissionAssets } from '../systems/MissionAssetLoader';
+import { ensureMissionAnimations, unloadUnusedMissionAssets } from '../systems/MissionAssetLoader';
 import { Mission02Downtown } from '../missions/Mission02Downtown';
 import { Mission03Skyline } from '../missions/Mission03Skyline';
 import { Mission04Construction } from '../missions/Mission04Construction';
 import { M05_PIXELS_PER_METER, Mission05HighRise } from '../missions/Mission05HighRise';
 import { Mission06Midnight } from '../missions/Mission06Midnight';
+import { Mission07Industrial } from '../missions/Mission07Industrial';
+import { Mission08Stormy } from '../missions/Mission08Stormy';
+import { Mission09FinalSwing } from '../missions/Mission09FinalSwing';
+import { Mission10Guardian } from '../missions/Mission10Guardian';
 import { loadSave, recordHighScore, unlockAchievement, writeSave } from '../../storage/saveData';
 import { setPlatformCallbacks, triggerHaptic } from '../../platform/capacitorBridge';
 import { AudioManager } from '../systems/AudioManager';
@@ -50,6 +54,10 @@ export class GameScene extends Phaser.Scene {
   private mission04: Mission04Construction | null = null;
   private mission05: Mission05HighRise | null = null;
   private mission06: Mission06Midnight | null = null;
+  private mission07: Mission07Industrial | null = null;
+  private mission08: Mission08Stormy | null = null;
+  private mission09: Mission09FinalSwing | null = null;
+  private mission10: Mission10Guardian | null = null;
   private parallax: ParallaxBackdrop | null = null;
   private touch!: TouchControls;
   private hud!: HudOverlay;
@@ -130,9 +138,23 @@ export class GameScene extends Phaser.Scene {
     this.mission04 = null;
     this.mission05 = null;
     this.mission06 = null;
+    this.mission07 = null;
+    this.mission08 = null;
+    this.mission09 = null;
+    this.mission10 = null;
     this.parallax = null;
 
-    if (this.storyDef?.id === 2 || this.storyDef?.id === 3 || this.storyDef?.id === 4 || this.storyDef?.id === 5 || this.storyDef?.id === 6) {
+    if (
+      this.storyDef?.id === 2 ||
+      this.storyDef?.id === 3 ||
+      this.storyDef?.id === 4 ||
+      this.storyDef?.id === 5 ||
+      this.storyDef?.id === 6 ||
+      this.storyDef?.id === 7 ||
+      this.storyDef?.id === 8 ||
+      this.storyDef?.id === 9 ||
+      this.storyDef?.id === 10
+    ) {
       const mId = this.storyDef.id;
       const cfg = getMissionConfig(mId);
       if (cfg) {
@@ -206,7 +228,7 @@ export class GameScene extends Phaser.Scene {
           });
         }
         this.mission05 = new Mission05HighRise(this);
-      } else {
+      } else if (mId === 6) {
         if (this.textures.exists('m06_patrol_drone') && !this.anims.exists('m06_drone_fly')) {
           this.anims.create({
             key: 'm06_drone_fly',
@@ -224,6 +246,18 @@ export class GameScene extends Phaser.Scene {
           });
         }
         this.mission06 = new Mission06Midnight(this);
+      } else if (mId === 7) {
+        ensureMissionAnimations(this, 7);
+        this.mission07 = new Mission07Industrial(this);
+      } else if (mId === 8) {
+        ensureMissionAnimations(this, 8);
+        this.mission08 = new Mission08Stormy(this, save.settings.reducedFlash);
+      } else if (mId === 9) {
+        ensureMissionAnimations(this, 9);
+        this.mission09 = new Mission09FinalSwing(this);
+      } else if (mId === 10) {
+        ensureMissionAnimations(this, 10);
+        this.mission10 = new Mission10Guardian(this);
       }
     } else {
       this.parallax = new ParallaxBackdrop(this, theme, save.settings.quality === 'high');
@@ -245,7 +279,7 @@ export class GameScene extends Phaser.Scene {
       this.cityGen.ensureGeneratedUntil(1500);
     }
 
-    const spawn = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.cityGen)!.getStartingHeroPos();
+    const spawn = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.mission07 ?? this.mission08 ?? this.mission09 ?? this.mission10 ?? this.cityGen)!.getStartingHeroPos();
     this.startX = spawn.x;
     this.startY = spawn.y;
     this.hero = new Hero(this, spawn.x, spawn.y, save.selectedSkin);
@@ -307,7 +341,7 @@ export class GameScene extends Phaser.Scene {
 
     const input = this.touch.poll();
 
-    const activeWorld = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.cityGen)!;
+    const activeWorld = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.mission07 ?? this.mission08 ?? this.mission09 ?? this.mission10 ?? this.cityGen)!;
 
     // Web shoot / attach / release
     if (input.webJustPressed && !this.hero.isDead() && this.hero.webEnergy >= 8) {
@@ -505,6 +539,66 @@ export class GameScene extends Phaser.Scene {
         }
       },
     );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission07?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0xfbbf24);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
     this.mission03?.update(
       dtMs,
       this.elapsedMs / 1000,
@@ -526,6 +620,66 @@ export class GameScene extends Phaser.Scene {
         }
       },
     );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission07?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0xfbbf24);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
     this.mission04?.update(
       dtMs,
       this.elapsedMs / 1000,
@@ -534,6 +688,66 @@ export class GameScene extends Phaser.Scene {
       (died) => {
         this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
         cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission07?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0xfbbf24);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
         if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
         if (died) {
           this.time.delayedCall(650, () => this.handleLifeLost());
@@ -549,6 +763,66 @@ export class GameScene extends Phaser.Scene {
       (died) => {
         this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
         cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission07?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0xfbbf24);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
         if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
         if (died) {
           this.time.delayedCall(650, () => this.handleLifeLost());
@@ -575,6 +849,113 @@ export class GameScene extends Phaser.Scene {
         }
       },
     );
+    this.mission09?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 180;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+180', 0x4af0ff);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(160, 0.014);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission10?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      isSwinging,
+      (dx, dy, pts) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += pts;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, `+${pts}`, 0x4af4ff);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+      () => this.handleVictory(),
+    );
+    if (this.mission10?.isArenaLocked()) {
+      const b = this.mission10.getArenaBounds();
+      const maxScroll = Math.max(b.minX, b.maxX - this.scale.width);
+      cam.scrollX = Phaser.Math.Clamp(cam.scrollX, b.minX, maxScroll);
+    }
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission07?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      (dx, dy) => {
+        this.spawnVfx('fx_impact', dx, dy);
+        this.runScore += 150;
+        AudioManager.playSfx('land', 0.6);
+        this.showFloatingText(dx, dy - 16, '+150', 0xfbbf24);
+      },
+      (died) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        cam.shake(150, 0.012);
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
+    this.mission08?.update(
+      dtMs,
+      this.elapsedMs / 1000,
+      cam.scrollX,
+      this.hero,
+      this.webSwinger.getAnchor(),
+      () => {
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, true);
+      },
+      (died, strongShake) => {
+        this.spawnVfx('fx_damage', this.hero.sprite.x, this.hero.sprite.y);
+        if (!save.settings.reducedShake) {
+          cam.shake(strongShake ? 190 : 120, strongShake ? 0.015 : 0.009);
+        }
+        if (this.webSwinger.isAttached()) this.webSwinger.detach(this.hero.body, false);
+        if (died) {
+          this.time.delayedCall(650, () => this.handleLifeLost());
+        }
+      },
+    );
 
     this.hud.update({
       health: this.hero.health,
@@ -595,6 +976,7 @@ export class GameScene extends Phaser.Scene {
     this.hero.lives -= 1;
     if (this.hero.lives > 0) {
       this.hero.respawnAt(this.hero.lastSafePos.x, this.hero.lastSafePos.y);
+      this.mission09?.onRespawnResetDanger();
       this.cameras.main.shake(90, 0.006);
     } else {
       this.handleGameOver('OUT OF LIVES');
@@ -703,9 +1085,17 @@ export class GameScene extends Phaser.Scene {
         save.unlockedStoryLevel = this.storyDef.id + 1;
       }
       if (this.storyDef.id >= 5) unlockAchievement(save, 'story_5');
-      if (this.storyDef.id >= 10) unlockAchievement(save, 'story_10');
-      headline = `LEVEL ${this.storyDef.id} CLEAR!`;
-      detail = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  SCORE: ${Math.round(this.runScore)}`;
+      if (this.storyDef.id >= 10) {
+        unlockAchievement(save, 'story_10');
+        unlockAchievement(save, 'city_guardian');
+      }
+      if (this.storyDef.id === 10) {
+        headline = 'CITY SAVED!';
+        detail = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  ${(this.elapsedMs / 1000).toFixed(1)}S  SCORE: ${Math.round(this.runScore)}`;
+      } else {
+        headline = `LEVEL ${this.storyDef.id} CLEAR!`;
+        detail = `${'★'.repeat(stars)}${'☆'.repeat(3 - stars)}  SCORE: ${Math.round(this.runScore)}`;
+      }
     } else if (this.taDef) {
       const sec = this.elapsedMs / 1000;
       const prev = save.timeAttackBestMs[this.taDef.id];
@@ -727,7 +1117,11 @@ export class GameScene extends Phaser.Scene {
     const panel = this.add.image(w / 2, cy, 'ctrl_menuPanel').setScale(1.24, 2.2).setScrollFactor(0);
     const title = this.add.bitmapText(w / 2, cy - 108, 'font_big', headline).setOrigin(0.5).setScale(1.05).setTint(0xffd02c).setScrollFactor(0);
     const detTxt = this.add.bitmapText(w / 2, cy - 64, 'font', detail).setOrigin(0.5).setScale(1.15).setScrollFactor(0);
-    const coinTxt = this.add.bitmapText(w / 2, cy - 34, 'font', `COINS: +${this.runCoins}`).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
+    const subLabel =
+      this.storyDef?.id === 10
+        ? 'STORY: 10/10  BADGE: CITY GUARDIAN'
+        : `COINS: +${this.runCoins}`;
+    const coinTxt = this.add.bitmapText(w / 2, cy - 34, 'font', subLabel).setOrigin(0.5).setTint(0x9ae8f6).setScrollFactor(0);
 
     const nodes: Phaser.GameObjects.GameObject[] = [dim, panel, title, detTxt, coinTxt];
     if (this.storyDef && this.storyDef.id < STORY_LEVELS.length) {
@@ -888,6 +1282,10 @@ export class GameScene extends Phaser.Scene {
     this.mission04?.resize(gameSize.width, gameSize.height);
     this.mission05?.resize(gameSize.width, gameSize.height);
     this.mission06?.resize(gameSize.width, gameSize.height);
+    this.mission07?.resize(gameSize.width, gameSize.height);
+    this.mission08?.resize(gameSize.width, gameSize.height);
+    this.mission09?.resize(gameSize.width, gameSize.height);
+    this.mission10?.resize(gameSize.width, gameSize.height);
     this.hud?.refreshLayout();
     this.touch?.refreshLayout();
   }
@@ -907,6 +1305,10 @@ export class GameScene extends Phaser.Scene {
     this.mission04?.destroy();
     this.mission05?.destroy();
     this.mission06?.destroy();
+    this.mission07?.destroy();
+    this.mission08?.destroy();
+    this.mission09?.destroy();
+    this.mission10?.destroy();
     this.enemyMgr?.clearAll();
     this.parallax?.destroy();
     this.touch?.destroy();

@@ -29,6 +29,8 @@ export interface SaveData {
     vibration: boolean;
     controlMode: ControlMode;
     quality: GraphicsQuality;
+    reducedFlash: boolean;
+    reducedShake: boolean;
   };
 }
 
@@ -52,6 +54,8 @@ export function createDefaultSave(): SaveData {
       vibration: true,
       controlMode: 'buttons',
       quality: 'high',
+      reducedFlash: false,
+      reducedShake: false,
     },
   };
 }

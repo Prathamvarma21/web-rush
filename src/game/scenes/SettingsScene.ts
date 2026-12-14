@@ -37,7 +37,7 @@ export class SettingsScene extends Phaser.Scene {
     });
 
     this.add.bitmapText(w / 2, 28 + safeTop, 'font_big', 'SETTINGS').setOrigin(0.5).setScale(0.95);
-    this.add.image(w / 2, this.panelCenterY, 'ctrl_menuPanel').setScale(1.3, 3.6);
+    this.add.image(w / 2, this.panelCenterY, 'ctrl_menuPanel').setScale(1.3, 4.1);
 
     this.uiContainer = this.add.container(0, 0);
     this.confirmReset = false;
@@ -48,7 +48,7 @@ export class SettingsScene extends Phaser.Scene {
     this.uiContainer.removeAll(true);
     const save = loadSave();
     const w = this.scale.width;
-    const topY = this.panelCenterY - 162;
+    const topY = this.panelCenterY - 178;
 
     const rows: Array<{ label: string; value: string; onToggle: () => void; tint?: number }> = [
       {
@@ -102,15 +102,35 @@ export class SettingsScene extends Phaser.Scene {
           this.renderSettings();
         },
       },
+      {
+        label: 'REDUCE FLASH',
+        value: save.settings.reducedFlash ? 'ON' : 'OFF',
+        tint: save.settings.reducedFlash ? 0x68ff9a : 0x9ae8f6,
+        onToggle: () => {
+          save.settings.reducedFlash = !save.settings.reducedFlash;
+          writeSave(save);
+          this.renderSettings();
+        },
+      },
+      {
+        label: 'REDUCE SHAKE',
+        value: save.settings.reducedShake ? 'ON' : 'OFF',
+        tint: save.settings.reducedShake ? 0x68ff9a : 0x9ae8f6,
+        onToggle: () => {
+          save.settings.reducedShake = !save.settings.reducedShake;
+          writeSave(save);
+          this.renderSettings();
+        },
+      },
     ];
 
     rows.forEach((row, i) => {
-      const y = topY + i * 56;
-      const lbl = this.add.bitmapText(36, y, 'font', row.label).setOrigin(0, 0.5).setScale(1.15);
+      const y = topY + i * 44;
+      const lbl = this.add.bitmapText(36, y, 'font', row.label).setOrigin(0, 0.5).setScale(1.05);
       const btn = createPixelButton(this, w - 96, y, row.value, row.onToggle, {
         scaleX: 0.72,
-        scaleY: 0.78,
-        fontScale: 1.0,
+        scaleY: 0.72,
+        fontScale: 0.95,
         tint: row.tint,
       });
       this.uiContainer.add([lbl, btn]);
@@ -120,7 +140,7 @@ export class SettingsScene extends Phaser.Scene {
       const resetBtn = createPixelButton(
         this,
         w / 2,
-        topY + 310,
+        topY + 324,
         'RESET PROGRESS',
         () => {
           this.confirmReset = true;

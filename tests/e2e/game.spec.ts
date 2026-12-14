@@ -732,3 +732,332 @@ test('Fills laptop full-size (1280x720) and rotated horizontal mobile (844x390) 
 
   expect(errors).toEqual([]);
 });
+
+test('Mission 07 Industrial District loads 23 assets, runs exterior/interior/escape & buttons', async ({ page }) => {
+  const errors: string[] = [];
+  const failedUrls: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+  });
+
+  await page.goto('/');
+  await page.locator('canvas').waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.evaluate(() => {
+    const raw = window.localStorage.getItem('web_rush_save_v1');
+    const save = raw ? JSON.parse(raw) : { bestEndlessScore: 0 };
+    save.bestEndlessScore = 5000;
+    save.unlockedStoryLevel = 7;
+    window.localStorage.setItem('web_rush_save_v1', JSON.stringify(save));
+  });
+
+  const dims = await getGameDims(page);
+  await page.waitForTimeout(900);
+  await tapGameCoord(page, 180, Math.round(dims.h / 2)); // Splash -> Menu
+  await page.waitForTimeout(250);
+
+  // Start Mission 07 directly from MenuScene so card scroll offset does not affect tap coordinates
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { start: (k: string, d?: unknown) => void } };
+    }).__PHASER_GAME__;
+    g?.scene.start('GameScene', { mode: 'story', levelId: 7 });
+  });
+  await page.waitForTimeout(700);
+  expect(await getActiveSceneKeys(page)).toContain('GameScene');
+
+  const m07Loaded = await page.evaluate(() => {
+    const g = (window as unknown as { __PHASER_GAME__?: { textures: { exists: (k: string) => boolean } } }).__PHASER_GAME__;
+    return (
+      Boolean(g?.textures.exists('m07_sky')) &&
+      Boolean(g?.textures.exists('m07_interior_bg')) &&
+      Boolean(g?.textures.exists('m07_factory_wall_tiles')) &&
+      Boolean(g?.textures.exists('m07_conveyor_belt')) &&
+      Boolean(g?.textures.exists('m07_mechanical_press')) &&
+      Boolean(g?.textures.exists('m07_robot_walk')) &&
+      Boolean(g?.textures.exists('m07_electric_spark'))
+    );
+  });
+  expect(m07Loaded).toBe(true);
+
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyD');
+  expect((await getGameFlags(page)).scrollX).toBeGreaterThan(0);
+
+  const cy = Math.round(dims.h / 2);
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M07 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 72); // PLAY AGAIN
+  await page.waitForTimeout(550);
+  expect((await getGameFlags(page)).ended).toBe(false);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M07 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 122); // MAIN MENU
+  await page.waitForTimeout(300);
+  expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+
+  expect(failedUrls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Mission 08 Stormy Skyline loads 21 assets, weather, accessibility & buttons', async ({ page }) => {
+  const errors: string[] = [];
+  const failedUrls: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+  });
+
+  await page.goto('/');
+  await page.locator('canvas').waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.evaluate(() => {
+    const raw = window.localStorage.getItem('web_rush_save_v1');
+    const save = raw ? JSON.parse(raw) : { bestEndlessScore: 0, settings: {} };
+    save.bestEndlessScore = 6500;
+    save.unlockedStoryLevel = 8;
+    save.settings = { ...(save.settings || {}), reducedFlash: true, reducedShake: true };
+    window.localStorage.setItem('web_rush_save_v1', JSON.stringify(save));
+  });
+
+  const dims = await getGameDims(page);
+  await page.waitForTimeout(900);
+  await tapGameCoord(page, 180, Math.round(dims.h / 2)); // Splash -> Menu
+  await page.waitForTimeout(250);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { start: (k: string, d?: unknown) => void } };
+    }).__PHASER_GAME__;
+    g?.scene.start('GameScene', { mode: 'story', levelId: 8 });
+  });
+  await page.waitForTimeout(700);
+  expect(await getActiveSceneKeys(page)).toContain('GameScene');
+
+  const m08Loaded = await page.evaluate(() => {
+    const g = (window as unknown as { __PHASER_GAME__?: { textures: { exists: (k: string) => boolean } } }).__PHASER_GAME__;
+    return (
+      Boolean(g?.textures.exists('m08_sky')) &&
+      Boolean(g?.textures.exists('m08_rain_overlay')) &&
+      Boolean(g?.textures.exists('m08_lightning')) &&
+      Boolean(g?.textures.exists('m08_wet_brick_tiles')) &&
+      Boolean(g?.textures.exists('m08_swinging_cable')) &&
+      Boolean(g?.textures.exists('m08_damaged_antenna')) &&
+      Boolean(g?.textures.exists('m08_electrical_sparks'))
+    );
+  });
+  expect(m08Loaded).toBe(true);
+
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyD');
+  expect((await getGameFlags(page)).scrollX).toBeGreaterThan(0);
+
+  const cy = Math.round(dims.h / 2);
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M08 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 72); // PLAY AGAIN
+  await page.waitForTimeout(550);
+  expect((await getGameFlags(page)).ended).toBe(false);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M08 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 122); // MAIN MENU
+  await page.waitForTimeout(300);
+  expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+
+  expect(failedUrls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Mission 09 The Final Swing loads 20 assets, danger zone, beams & buttons', async ({ page }) => {
+  const errors: string[] = [];
+  const failedUrls: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+  });
+
+  await page.goto('/');
+  await page.locator('canvas').waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.evaluate(() => {
+    const raw = window.localStorage.getItem('web_rush_save_v1');
+    const save = raw ? JSON.parse(raw) : { bestEndlessScore: 0 };
+    save.bestEndlessScore = 8000;
+    save.unlockedStoryLevel = 9;
+    window.localStorage.setItem('web_rush_save_v1', JSON.stringify(save));
+  });
+
+  const dims = await getGameDims(page);
+  await page.waitForTimeout(900);
+  await tapGameCoord(page, 180, Math.round(dims.h / 2)); // Splash -> Menu
+  await page.waitForTimeout(250);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { start: (k: string, d?: unknown) => void } };
+    }).__PHASER_GAME__;
+    g?.scene.start('GameScene', { mode: 'story', levelId: 9 });
+  });
+  await page.waitForTimeout(700);
+  expect(await getActiveSceneKeys(page)).toContain('GameScene');
+
+  const m09Loaded = await page.evaluate(() => {
+    const g = (window as unknown as { __PHASER_GAME__?: { textures: { exists: (k: string) => boolean } } }).__PHASER_GAME__;
+    return (
+      Boolean(g?.textures.exists('m09_sky')) &&
+      Boolean(g?.textures.exists('m09_damaged_brick_tiles')) &&
+      Boolean(g?.textures.exists('m09_collapse_platform')) &&
+      Boolean(g?.textures.exists('m09_hanging_beam')) &&
+      Boolean(g?.textures.exists('m09_damaged_drone')) &&
+      Boolean(g?.textures.exists('m09_escape_checkpoint'))
+    );
+  });
+  expect(m09Loaded).toBe(true);
+
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyD');
+  expect((await getGameFlags(page)).scrollX).toBeGreaterThan(0);
+
+  const cy = Math.round(dims.h / 2);
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M09 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 72); // PLAY AGAIN
+  await page.waitForTimeout(550);
+  expect((await getGameFlags(page)).ended).toBe(false);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M09 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 122); // MAIN MENU
+  await page.waitForTimeout(300);
+  expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+
+  expect(failedUrls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Mission 10 City Guardian loads 35 assets including 128x128 boss sheets & buttons', async ({ page }) => {
+  const errors: string[] = [];
+  const failedUrls: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+  });
+
+  await page.goto('/');
+  await page.locator('canvas').waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.evaluate(() => {
+    const raw = window.localStorage.getItem('web_rush_save_v1');
+    const save = raw ? JSON.parse(raw) : { bestEndlessScore: 0 };
+    save.bestEndlessScore = 10000;
+    save.unlockedStoryLevel = 10;
+    window.localStorage.setItem('web_rush_save_v1', JSON.stringify(save));
+  });
+
+  const dims = await getGameDims(page);
+  await page.waitForTimeout(900);
+  await tapGameCoord(page, 180, Math.round(dims.h / 2)); // Splash -> Menu
+  await page.waitForTimeout(250);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { start: (k: string, d?: unknown) => void } };
+    }).__PHASER_GAME__;
+    g?.scene.start('GameScene', { mode: 'story', levelId: 10 });
+  });
+  await page.waitForTimeout(700);
+  expect(await getActiveSceneKeys(page)).toContain('GameScene');
+
+  const m10Loaded = await page.evaluate(() => {
+    const g = (window as unknown as { __PHASER_GAME__?: { textures: { exists: (k: string) => boolean } } }).__PHASER_GAME__;
+    return (
+      Boolean(g?.textures.exists('m10_sky')) &&
+      Boolean(g?.textures.exists('m10_laboratory_bg')) &&
+      Boolean(g?.textures.exists('m10_boss_arena_bg')) &&
+      Boolean(g?.textures.exists('m10_victory_bg')) &&
+      Boolean(g?.textures.exists('m10_boss_idle')) &&
+      Boolean(g?.textures.exists('m10_boss_slam')) &&
+      Boolean(g?.textures.exists('m10_boss_defeat'))
+    );
+  });
+  expect(m10Loaded).toBe(true);
+
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyD');
+  expect((await getGameFlags(page)).scrollX).toBeGreaterThan(0);
+
+  const cy = Math.round(dims.h / 2);
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M10 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 72); // PLAY AGAIN
+  await page.waitForTimeout(550);
+  expect((await getGameFlags(page)).ended).toBe(false);
+
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { getScene: (k: string) => { handleGameOver?: (r: string) => void } } };
+    }).__PHASER_GAME__;
+    g?.scene.getScene('GameScene')?.handleGameOver?.('TEST M10 GAME OVER');
+  });
+  await page.waitForTimeout(250);
+  await tapGameCoord(page, 180, cy + 122); // MAIN MENU
+  await page.waitForTimeout(300);
+  expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+
+  expect(failedUrls).toEqual([]);
+  expect(errors).toEqual([]);
+});

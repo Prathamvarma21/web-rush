@@ -94,7 +94,7 @@ export function loadMissionAssets(scene: Phaser.Scene, levelId: number): Promise
   });
 }
 
-function ensureMissionAnimations(scene: Phaser.Scene, levelId: number): void {
+export function ensureMissionAnimations(scene: Phaser.Scene, levelId: number): void {
   if (levelId === 2 && scene.textures.exists('m02_rooftop_enemy') && !scene.anims.exists('m02_rooftop_enemy_walk')) {
     scene.anims.create({
       key: 'm02_rooftop_enemy_walk',
@@ -182,5 +182,171 @@ function ensureMissionAnimations(scene: Phaser.Scene, levelId: number): void {
         repeat: -1,
       });
     }
+  }
+  if (levelId === 7) {
+    if (scene.textures.exists('m07_conveyor_belt') && !scene.anims.exists('m07_conveyor_anim')) {
+      scene.anims.create({
+        key: 'm07_conveyor_anim',
+        frames: scene.anims.generateFrameNumbers('m07_conveyor_belt', { start: 0, end: 3 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m07_rotating_fan') && !scene.anims.exists('m07_fan_spin')) {
+      scene.anims.create({
+        key: 'm07_fan_spin',
+        frames: scene.anims.generateFrameNumbers('m07_rotating_fan', { start: 0, end: 5 }),
+        frameRate: 14,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m07_steam_burst') && !scene.anims.exists('m07_steam_anim')) {
+      scene.anims.create({
+        key: 'm07_steam_anim',
+        frames: scene.anims.generateFrameNumbers('m07_steam_burst', { start: 0, end: 7 }),
+        frameRate: 12,
+        repeat: 0,
+      });
+    }
+    if (scene.textures.exists('m07_robot_walk') && !scene.anims.exists('m07_robot_anim')) {
+      scene.anims.create({
+        key: 'm07_robot_anim',
+        frames: scene.anims.generateFrameNumbers('m07_robot_walk', { start: 0, end: 5 }),
+        frameRate: 9,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m07_electric_spark') && !scene.anims.exists('m07_spark_anim')) {
+      scene.anims.create({
+        key: 'm07_spark_anim',
+        frames: scene.anims.generateFrameNumbers('m07_electric_spark', { start: 0, end: 5 }),
+        frameRate: 14,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m07_hazard_liquid') && !scene.anims.exists('m07_liquid_anim')) {
+      scene.anims.create({
+        key: 'm07_liquid_anim',
+        frames: scene.anims.generateFrameNumbers('m07_hazard_liquid', { start: 0, end: 3 }),
+        frameRate: 6,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m07_smoke') && !scene.anims.exists('m07_smoke_anim')) {
+      scene.anims.create({
+        key: 'm07_smoke_anim',
+        frames: scene.anims.generateFrameNumbers('m07_smoke', { start: 0, end: 7 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+  if (levelId === 8) {
+    if (scene.textures.exists('m08_lightning') && !scene.anims.exists('m08_lightning_anim')) {
+      scene.anims.create({
+        key: 'm08_lightning_anim',
+        frames: scene.anims.generateFrameNumbers('m08_lightning', { start: 0, end: 5 }),
+        frameRate: 14,
+        repeat: 0,
+      });
+    }
+    if (scene.textures.exists('m08_water_splash') && !scene.anims.exists('m08_splash_anim')) {
+      scene.anims.create({
+        key: 'm08_splash_anim',
+        frames: scene.anims.generateFrameNumbers('m08_water_splash', { start: 0, end: 5 }),
+        frameRate: 14,
+        repeat: 0,
+      });
+    }
+    if (scene.textures.exists('m08_electrical_sparks') && !scene.anims.exists('m08_spark_anim')) {
+      scene.anims.create({
+        key: 'm08_spark_anim',
+        frames: scene.anims.generateFrameNumbers('m08_electrical_sparks', { start: 0, end: 7 }),
+        frameRate: 16,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m08_warning_marker') && !scene.anims.exists('m08_warn_anim')) {
+      scene.anims.create({
+        key: 'm08_warn_anim',
+        frames: scene.anims.generateFrameNumbers('m08_warning_marker', { start: 0, end: 1 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+  if (levelId === 9) {
+    if (scene.textures.exists('m09_collapse_platform') && !scene.anims.exists('m09_collapse_anim')) {
+      scene.anims.create({
+        key: 'm09_collapse_anim',
+        frames: scene.anims.generateFrameNumbers('m09_collapse_platform', { start: 0, end: 7 }),
+        frameRate: 12,
+        repeat: 0,
+      });
+    }
+    if (scene.textures.exists('m09_debris_rotation') && !scene.anims.exists('m09_debris_spin')) {
+      scene.anims.create({
+        key: 'm09_debris_spin',
+        frames: scene.anims.generateFrameNumbers('m09_debris_rotation', { start: 0, end: 5 }),
+        frameRate: 12,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m09_damaged_drone') && !scene.anims.exists('m09_drone_anim')) {
+      scene.anims.create({
+        key: 'm09_drone_anim',
+        frames: scene.anims.generateFrameNumbers('m09_damaged_drone', { start: 0, end: 5 }),
+        frameRate: 10,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m09_dust_burst') && !scene.anims.exists('m09_dust_anim')) {
+      scene.anims.create({
+        key: 'm09_dust_anim',
+        frames: scene.anims.generateFrameNumbers('m09_dust_burst', { start: 0, end: 7 }),
+        frameRate: 14,
+        repeat: 0,
+      });
+    }
+    if (scene.textures.exists('m09_smoke_loop') && !scene.anims.exists('m09_smoke_anim')) {
+      scene.anims.create({
+        key: 'm09_smoke_anim',
+        frames: scene.anims.generateFrameNumbers('m09_smoke_loop', { start: 0, end: 7 }),
+        frameRate: 9,
+        repeat: -1,
+      });
+    }
+    if (scene.textures.exists('m09_emergency_light') && !scene.anims.exists('m09_emg_light')) {
+      scene.anims.create({
+        key: 'm09_emg_light',
+        frames: scene.anims.generateFrameNumbers('m09_emergency_light', { start: 0, end: 3 }),
+        frameRate: 8,
+        repeat: -1,
+      });
+    }
+  }
+  if (levelId === 10) {
+    const loop = (tex: string, key: string, end: number, rate: number, repeat = -1) => {
+      if (scene.textures.exists(tex) && !scene.anims.exists(key)) {
+        scene.anims.create({
+          key,
+          frames: scene.anims.generateFrameNumbers(tex, { start: 0, end }),
+          frameRate: rate,
+          repeat,
+        });
+      }
+    };
+    loop('m10_energy_core', 'm10_core_pulse', 5, 10);
+    loop('m10_elite_drone', 'm10_drone_fly', 5, 10);
+    loop('m10_shield_effect', 'm10_shield_anim', 5, 12);
+    loop('m10_boss_idle', 'm10_boss_idle_anim', 3, 6);
+    loop('m10_boss_walk', 'm10_boss_walk_anim', 5, 9);
+    loop('m10_boss_slam', 'm10_boss_slam_anim', 7, 12, 0);
+    loop('m10_boss_charge', 'm10_boss_charge_anim', 5, 10, 0);
+    loop('m10_boss_fire', 'm10_boss_fire_anim', 5, 12, 0);
+    loop('m10_boss_stunned', 'm10_boss_stunned_anim', 3, 8);
+    loop('m10_boss_damage', 'm10_boss_damage_anim', 3, 12, 0);
+    loop('m10_boss_phase_two', 'm10_boss_p2_anim', 5, 10, 0);
+    loop('m10_boss_defeat', 'm10_boss_defeat_anim', 7, 8, 0);
   }
 }

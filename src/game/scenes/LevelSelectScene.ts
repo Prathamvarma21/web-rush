@@ -31,6 +31,8 @@ export class LevelSelectScene extends Phaser.Scene {
   private dragStartY = 0;
   private dragStartScrollY = 0;
   private totalDragDist = 0;
+  private pointerDownInside = false;
+  private readyAtMs = 0;
 
   constructor() {
     super('LevelSelectScene');
@@ -41,6 +43,9 @@ export class LevelSelectScene extends Phaser.Scene {
   }
 
   create(): void {
+    this.pointerDownInside = false;
+    this.dragging = false;
+    this.readyAtMs = this.time.now + 220;
     AudioManager.attach(this);
     setPlatformCallbacks({
       onBackButton: () => {
@@ -78,6 +83,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
   private setupScrollInput(): void {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      this.pointerDownInside = true;
       if (this.tab !== 'story' || p.y < this.scrollAreaTop || p.y > this.scrollAreaBottom) return;
       this.dragging = true;
       this.dragStartY = p.y;
@@ -94,6 +100,9 @@ export class LevelSelectScene extends Phaser.Scene {
 
     this.input.on('pointerup', () => {
       this.dragging = false;
+      this.time.delayedCall(0, () => {
+        this.pointerDownInside = false;
+      });
     });
 
     this.input.on('wheel', (_p: Phaser.Input.Pointer, _objs: unknown[], _dx: number, dy: number) => {
@@ -325,6 +334,7 @@ export class LevelSelectScene extends Phaser.Scene {
 
     bg.setInteractive({ useHandCursor: unlocked });
     bg.on('pointerup', (pointer: Phaser.Input.Pointer) => {
+      if (!this.pointerDownInside || this.time.now < this.readyAtMs) return;
       if (this.totalDragDist >= 10) return;
       if (pointer.y < this.scrollAreaTop || pointer.y > this.scrollAreaBottom) return;
       AudioManager.playSfx('click');
