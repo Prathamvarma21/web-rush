@@ -5,7 +5,7 @@ import type { HeroInputState } from '../entities/Hero';
 
 interface TouchButton {
   sprite: Phaser.GameObjects.Image;
-  action: 'left' | 'right' | 'up' | 'jump' | 'web';
+  action: 'left' | 'right' | 'up' | 'jump' | 'web' | 'attack' | 'special';
   activePointers: Set<number>;
 }
 
@@ -14,12 +14,16 @@ export class TouchControls {
   private readonly buttons: TouchButton[] = [];
   private readonly container: Phaser.GameObjects.Container;
   private controlMode: ControlMode;
+  private heroId: string;
   private oneTouchPointers = new Map<number, 'jump' | 'web'>();
   private enabled = true;
 
   private prevJump = false;
   private prevWeb = false;
+  private prevAttack = false;
+  private prevSpecial = false;
   private pendingJump = false;
+  private specialCdOverlay: Phaser.GameObjects.Rectangle | null = null;
   private readonly onPauseCb: () => void;
   private onPointerDownCb?: (p: Phaser.Input.Pointer) => void;
   private onPointerSyncCb?: () => void;
@@ -34,12 +38,17 @@ export class TouchControls {
     space: Phaser.Input.Keyboard.Key;
     e: Phaser.Input.Keyboard.Key;
     shift: Phaser.Input.Keyboard.Key;
+    j: Phaser.Input.Keyboard.Key;
+    k: Phaser.Input.Keyboard.Key;
+    z: Phaser.Input.Keyboard.Key;
+    x: Phaser.Input.Keyboard.Key;
     esc: Phaser.Input.Keyboard.Key;
   };
 
-  constructor(scene: Phaser.Scene, mode: ControlMode, onPause: () => void) {
+  constructor(scene: Phaser.Scene, mode: ControlMode, onPause: () => void, heroId = 'crimson') {
     this.scene = scene;
     this.controlMode = mode;
+    this.heroId = heroId;
     this.onPauseCb = onPause;
     this.container = scene.add.container(0, 0).setScrollFactor(0).setDepth(90);
 
@@ -58,6 +67,10 @@ export class TouchControls {
         space: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SPACE),
         e: kb.addKey(Phaser.Input.Keyboard.KeyCodes.E),
         shift: kb.addKey(Phaser.Input.Keyboard.KeyCodes.SHIFT),
+        j: kb.addKey(Phaser.Input.Keyboard.KeyCodes.J),
+        k: kb.addKey(Phaser.Input.Keyboard.KeyCodes.K),
+        z: kb.addKey(Phaser.Input.Keyboard.KeyCodes.Z),
+        x: kb.addKey(Phaser.Input.Keyboard.KeyCodes.X),
         esc: kb.addKey(Phaser.Input.Keyboard.KeyCodes.ESC),
       };
       this.keys.esc.on('down', this.onPauseCb);
@@ -104,8 +117,26 @@ export class TouchControls {
     addBtn(104, yBottom, 'ctrl_btnRight', 'right', 1.08);
     addBtn(73, yBottom - 54, 'ctrl_btnUp', 'up', 0.96);
 
-    addBtn(w - 106, yBottom, 'ctrl_btnJump', 'jump', 1.08);
-    addBtn(w - 44, yBottom - 16, 'ctrl_btnWeb', 'web', 1.15);
+    const abilityTex = this.scene.textures.exists(`ui_icon_${this.heroId}`) ? `ui_icon_${this.heroId}` : 'ctrl_btnWeb';
+    addBtn(w - 106, yBottom, 'ctrl_btnJump', 'jump', 1.02);
+    addBtn(w - 44, yBottom - 16, abilityTex, 'web', abilityTex === 'ctrl_btnWeb' ? 1.15 : 0.95);
+
+    // Primary Attack & Special Ability buttons
+    addBtn(w - 106, yBottom - 58, 'ctrl_btnWeb', 'attack', 0.85);
+    const atkLbl = this.scene.add.bitmapText(w - 106, yBottom - 58, 'font', 'ATK').setOrigin(0.5).setScale(0.75).setScrollFactor(0);
+    addBtn(w - 44, yBottom - 74, 'ctrl_btnWeb', 'special', 0.85);
+    const spLbl = this.scene.add.bitmapText(w - 44, yBottom - 74, 'font', 'SP').setOrigin(0.5).setScale(0.8).setTint(0xffd044).setScrollFactor(0);
+    this.specialCdOverlay = this.scene.add.rectangle(w - 44, yBottom - 74, 34, 34, 0x0b1020, 0.72).setScrollFactor(0).setVisible(false);
+    this.container.add([atkLbl, spLbl, this.specialCdOverlay]);
+  }
+
+  setSpecialCooldownPct(pct: number): void {
+    if (!this.specialCdOverlay) return;
+    if (pct <= 0.01) {
+      this.specialCdOverlay.setVisible(false);
+    } else {
+      this.specialCdOverlay.setVisible(true).setScale(1, Math.min(1, pct));
+    }
   }
 
   refreshLayout(): void {
@@ -192,12 +223,16 @@ export class TouchControls {
     const kbUp = this.keys ? this.keys.up.isDown || this.keys.w.isDown : false;
     const kbJump = this.keys ? this.keys.space.isDown : false;
     const kbWeb = this.keys ? this.keys.e.isDown || this.keys.shift.isDown : false;
+    const kbAttack = this.keys ? this.keys.j.isDown || this.keys.z.isDown : false;
+    const kbSpecial = this.keys ? this.keys.k.isDown || this.keys.x.isDown : false;
 
     let left = kbLeft || isBtn('left');
     let right = kbRight || isBtn('right');
     let up = kbUp || isBtn('up');
     let jumpNow = kbJump || isBtn('jump');
     let webPressed = kbWeb || isBtn('web');
+    const attackNow = kbAttack || isBtn('attack');
+    const specialNow = kbSpecial || isBtn('special');
 
     if (this.controlMode === 'onetouch') {
       // Auto-run forward unless user actively holds left on keyboard
@@ -216,9 +251,13 @@ export class TouchControls {
     const jumpJustPressed = jumpNow && !this.prevJump;
     const webJustPressed = webPressed && !this.prevWeb;
     const webJustReleased = !webPressed && this.prevWeb;
+    const attackJustPressed = attackNow && !this.prevAttack;
+    const specialJustPressed = specialNow && !this.prevSpecial;
 
     this.prevJump = jumpNow;
     this.prevWeb = webPressed;
+    this.prevAttack = attackNow;
+    this.prevSpecial = specialNow;
 
     return {
       left,
@@ -228,6 +267,8 @@ export class TouchControls {
       webPressed,
       webJustPressed,
       webJustReleased,
+      attackJustPressed,
+      specialJustPressed,
     };
   }
 

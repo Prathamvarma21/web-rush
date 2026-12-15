@@ -1,4 +1,5 @@
 import type { ControlMode, GraphicsQuality, StoryLevelDef } from '../game/config/gameConfig';
+import { DEFAULT_HERO, getHeroDef } from '../game/config/heroRegistry';
 import { DEFAULT_SKIN, SKINS } from '../game/config/skins';
 
 const SAVE_KEY = 'web_rush_save_v1';
@@ -21,6 +22,8 @@ export interface SaveData {
   timeAttackBestMs: Record<string, number>;
   unlockedSkins: string[];
   selectedSkin: string;
+  unlockedHeroes: string[];
+  selectedHero: string;
   achievements: string[];
   highScores: HighScoreEntry[];
   settings: {
@@ -46,6 +49,8 @@ export function createDefaultSave(): SaveData {
     timeAttackBestMs: {},
     unlockedSkins: [DEFAULT_SKIN],
     selectedSkin: DEFAULT_SKIN,
+    unlockedHeroes: [DEFAULT_HERO],
+    selectedHero: DEFAULT_HERO,
     achievements: [],
     highScores: [],
     settings: {
@@ -84,6 +89,15 @@ export function loadSave(): SaveData {
       storyBestScore: { ...def.storyBestScore, ...(parsed.storyBestScore ?? {}) },
       timeAttackBestMs: { ...def.timeAttackBestMs, ...(parsed.timeAttackBestMs ?? {}) },
       unlockedSkins: Array.isArray(parsed.unlockedSkins) && parsed.unlockedSkins.length > 0 ? parsed.unlockedSkins : [DEFAULT_SKIN],
+      unlockedHeroes:
+        Array.isArray(parsed.unlockedHeroes) && parsed.unlockedHeroes.length > 0
+          ? Array.from(new Set([DEFAULT_HERO, ...parsed.unlockedHeroes]))
+          : [DEFAULT_HERO],
+      selectedHero:
+        typeof parsed.selectedHero === 'string' &&
+        (parsed.selectedHero === DEFAULT_HERO || (Array.isArray(parsed.unlockedHeroes) && parsed.unlockedHeroes.includes(parsed.selectedHero)))
+          ? parsed.selectedHero
+          : DEFAULT_HERO,
       achievements: Array.isArray(parsed.achievements) ? parsed.achievements : [],
       highScores: Array.isArray(parsed.highScores) ? parsed.highScores : [],
       settings: { ...def.settings, ...(parsed.settings ?? {}) },
@@ -158,4 +172,26 @@ export function isStoryLevelUnlocked(save: SaveData, lvl: Pick<StoryLevelDef, 'i
   if (lvl.id <= 1) return true;
   if (lvl.id <= save.unlockedStoryLevel) return true;
   return getRankScore(save) >= lvl.requiredRank;
+}
+
+export function unlockHero(save: SaveData, heroId: string): { ok: boolean; reason?: 'already_unlocked' | 'insufficient_coins' } {
+  const hero = getHeroDef(heroId);
+  if (save.unlockedHeroes.includes(hero.id)) {
+    return { ok: false, reason: 'already_unlocked' };
+  }
+  if (save.coins < hero.unlockCost) {
+    return { ok: false, reason: 'insufficient_coins' };
+  }
+  save.coins = Math.max(0, save.coins - hero.unlockCost);
+  save.unlockedHeroes.push(hero.id);
+  save.selectedHero = hero.id;
+  writeSave(save);
+  return { ok: true };
+}
+
+export function selectHero(save: SaveData, heroId: string): boolean {
+  if (!save.unlockedHeroes.includes(heroId)) return false;
+  save.selectedHero = heroId;
+  writeSave(save);
+  return true;
 }

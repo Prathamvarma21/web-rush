@@ -1,7 +1,9 @@
 import Phaser from 'phaser';
 import { PHYSICS } from '../config/gameConfig';
 import { HERO_METRICS } from '../config/assetManifest';
+import { getHeroDef, type HeroDef } from '../config/heroRegistry';
 import { ensureSkinHeroAssets, heroAnimKey, heroSheetKey } from '../systems/AssetLoader';
+import { ensureHeroAnimations, heroAnimName, heroSheetTextureKey } from '../systems/HeroAssetLoader';
 import { AudioManager } from '../systems/AudioManager';
 import { triggerHaptic } from '../../platform/capacitorBridge';
 
@@ -13,6 +15,8 @@ export interface HeroInputState {
   webPressed: boolean;
   webJustPressed: boolean;
   webJustReleased: boolean;
+  attackJustPressed?: boolean;
+  specialJustPressed?: boolean;
 }
 
 export type HeroStateName =
@@ -26,6 +30,9 @@ export type HeroStateName =
   | 'climb'
   | 'slide'
   | 'land'
+  | 'power'
+  | 'attack'
+  | 'special'
   | 'hurt'
   | 'death';
 
@@ -37,6 +44,8 @@ export class Hero {
   private readonly rightSensor: MatterJS.BodyType;
 
   private skinId: string;
+  readonly heroId: string;
+  readonly heroDef: HeroDef;
   private facing: 1 | -1 = 1;
   private groundContacts = 0;
   private leftWallContacts = 0;
@@ -49,6 +58,12 @@ export class Hero {
   private hurtTimerMs = 0;
   private invulnTimerMs = 0;
   private runDustTimerMs = 0;
+  private attackAnimMs = 0;
+  private specialAnimMs = 0;
+  private powerAnimActive = false;
+  private superSaiyan = false;
+  private shielded = false;
+  private speedMult = 1;
   private state: HeroStateName = 'idle';
   private dead = false;
 
@@ -56,11 +71,23 @@ export class Hero {
   maxHealth = 100;
   lives = 3;
   webEnergy = 100;
+  maxEnergy = 100;
   lastSafePos = { x: 140, y: 200 };
 
-  constructor(scene: Phaser.Scene, x: number, y: number, skinId: string) {
+  constructor(scene: Phaser.Scene, x: number, y: number, skinId: string, heroId = 'crimson') {
     this.skinId = skinId;
-    ensureSkinHeroAssets(scene, skinId);
+    this.heroId = heroId;
+    this.heroDef = getHeroDef(heroId);
+    this.maxHealth = this.heroDef.maxHealth;
+    this.health = this.maxHealth;
+    this.maxEnergy = this.heroDef.energyMax;
+    this.webEnergy = this.maxEnergy;
+
+    if (heroId === 'crimson') {
+      ensureSkinHeroAssets(scene, skinId);
+    } else {
+      ensureHeroAnimations(scene, heroId);
+    }
 
     const MatterLib = (Phaser.Physics.Matter as unknown as {
       Matter: {
@@ -73,8 +100,8 @@ export class Hero {
       };
     }).Matter;
 
-    const hw = PHYSICS.playerWidth;
-    const hh = PHYSICS.playerHeight;
+    const hw = this.heroDef.bodyWidth;
+    const hh = this.heroDef.bodyHeight;
     const mainBody = MatterLib.Bodies.rectangle(0, 0, hw, hh, {
       chamfer: { radius: 4 },
       label: 'hero_core',
@@ -101,11 +128,18 @@ export class Hero {
       restitution: 0,
     });
 
-    this.sprite = scene.matter.add.sprite(x, y, heroSheetKey('hero_idle', skinId), 0);
+    const initTex =
+      heroId === 'crimson' ? heroSheetKey('hero_idle', skinId) : heroSheetTextureKey(heroId, 'idle');
+    this.sprite = scene.matter.add.sprite(x, y, initTex, 0);
     this.sprite.setExistingBody(compound);
     this.sprite.setPosition(x, y);
-    // Align sprite feet (HERO_GROUND_Y = 56) flush with body bottom (center + hh/2 = 38 + 18 = 56)
-    this.sprite.setOrigin(0.5, HERO_METRICS.originY / HERO_METRICS.frameHeight);
+    if (heroId === 'crimson') {
+      // Align sprite feet (HERO_GROUND_Y = 56) flush with body bottom (center + hh/2 = 38 + 18 = 56)
+      this.sprite.setOrigin(0.5, HERO_METRICS.originY / HERO_METRICS.frameHeight);
+    } else {
+      this.sprite.setOrigin(0.5, 0.54);
+      this.sprite.setScale(this.heroDef.visualScale);
+    }
     this.sprite.setDepth(20);
 
     this.body = this.sprite.body as MatterJS.BodyType;
@@ -171,8 +205,38 @@ export class Hero {
 
   setSkin(skinId: string): void {
     this.skinId = skinId;
-    ensureSkinHeroAssets(this.sprite.scene, skinId);
+    if (this.heroId === 'crimson') ensureSkinHeroAssets(this.sprite.scene, skinId);
     this.playAnim(this.state, true);
+  }
+
+  triggerAttackAnim(durationMs = 280): void {
+    this.attackAnimMs = durationMs;
+  }
+
+  triggerSpecialAnim(durationMs = 420): void {
+    this.specialAnimMs = durationMs;
+  }
+
+  setPowerActive(active: boolean): void {
+    this.powerAnimActive = active;
+  }
+
+  setSuperSaiyan(active: boolean): void {
+    if (this.superSaiyan === active) return;
+    this.superSaiyan = active;
+    this.playAnim(this.state, true);
+  }
+
+  setShielded(active: boolean): void {
+    this.shielded = active;
+  }
+
+  setSpeedMultiplier(mult: number): void {
+    this.speedMult = mult;
+  }
+
+  setInvulnerableMs(ms: number): void {
+    this.invulnTimerMs = Math.max(this.invulnTimerMs, ms);
   }
 
   getHandWorldPos(isShooting: boolean): { x: number; y: number } {
@@ -215,6 +279,12 @@ export class Hero {
     if (this.landTimerMs > 0) {
       this.landTimerMs = Math.max(0, this.landTimerMs - dtMs);
     }
+    if (this.attackAnimMs > 0) {
+      this.attackAnimMs = Math.max(0, this.attackAnimMs - dtMs);
+    }
+    if (this.specialAnimMs > 0) {
+      this.specialAnimMs = Math.max(0, this.specialAnimMs - dtMs);
+    }
 
     const grounded = this.isGrounded();
     const onWallRight = !grounded && this.isTouchingRightWall();
@@ -245,16 +315,20 @@ export class Hero {
     }
     this.sprite.setFlipX(this.facing === -1);
 
-    // Recharge web energy gradually on ground / swing recovery
-    this.webEnergy = Math.min(100, this.webEnergy + (grounded ? 26 : 9) * (dtMs / 1000));
+    // Recharge energy gradually on ground / air recovery
+    this.webEnergy = Math.min(
+      this.maxEnergy,
+      this.webEnergy + (grounded ? this.heroDef.energyRegen : this.heroDef.energyRegen * 0.35) * (dtMs / 1000),
+    );
 
     // Horizontal movement (when not attached to rope)
     if (!isSwinging && this.hurtTimerMs <= 0) {
       const vx = this.body.velocity.x;
+      const maxSpd = this.heroDef.maxSpeed * this.speedMult;
       if (moveX !== 0) {
-        const accel = grounded ? PHYSICS.runAccel : PHYSICS.airAccel;
+        const accel = grounded ? this.heroDef.acceleration : PHYSICS.airAccel;
         const nextVx = vx + moveX * accel * 48 * dtFactor;
-        const clamped = Phaser.Math.Clamp(nextVx, -PHYSICS.maxRunSpeed, PHYSICS.maxRunSpeed);
+        const clamped = Phaser.Math.Clamp(nextVx, -maxSpd, maxSpd);
         this.sprite.setVelocityX(clamped);
       } else if (grounded) {
         this.sprite.setVelocityX(vx * Math.pow(0.72, dtFactor));
@@ -320,6 +394,12 @@ export class Hero {
     let nextState: HeroStateName = 'idle';
     if (this.hurtTimerMs > 0) {
       nextState = 'hurt';
+    } else if (this.specialAnimMs > 0) {
+      nextState = 'special';
+    } else if (this.attackAnimMs > 0) {
+      nextState = 'attack';
+    } else if (this.powerAnimActive) {
+      nextState = 'power';
     } else if (isShooting) {
       nextState = 'shoot';
     } else if (isSwinging) {
@@ -351,6 +431,11 @@ export class Hero {
 
   takeDamage(amount: number, knockX: number): boolean {
     if (this.dead || this.invulnTimerMs > 0) return false;
+    if (this.shielded) {
+      this.shielded = false;
+      this.invulnTimerMs = 800;
+      return false;
+    }
     this.health = Math.max(0, this.health - amount);
     this.hurtTimerMs = 300;
     this.invulnTimerMs = 1150;
@@ -388,7 +473,25 @@ export class Hero {
   private playAnim(name: HeroStateName, force = false): void {
     if (!force && this.state === name) return;
     this.state = name;
-    const key = heroAnimKey(name, this.skinId);
+    if (this.heroId === 'crimson') {
+      const key = heroAnimKey(name, this.skinId);
+      if (this.sprite.scene.anims.exists(key)) {
+        this.sprite.play(key, !force);
+      }
+      return;
+    }
+    const mapped =
+      name === 'walk'
+        ? 'run'
+        : name === 'climb' || name === 'slide' || name === 'swing' || name === 'shoot'
+          ? 'power'
+          : name === 'land'
+            ? 'idle'
+            : name === 'death'
+              ? 'defeat'
+              : name;
+    const dir = this.heroId === 'goku' && this.superSaiyan ? 'goku_ssj' : this.heroId;
+    const key = heroAnimName(dir, mapped);
     if (this.sprite.scene.anims.exists(key)) {
       this.sprite.play(key, !force);
     }

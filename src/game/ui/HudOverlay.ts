@@ -1,5 +1,7 @@
 import Phaser from 'phaser';
 import { getSafeInsets } from '../config/viewport';
+import { getHeroDef } from '../config/heroRegistry';
+import { heroSheetTextureKey } from '../systems/HeroAssetLoader';
 
 export interface HudSnapshot {
   health: number;
@@ -30,7 +32,7 @@ export class HudOverlay {
   private readonly fillFullWidth: number;
   private readonly onPause: () => void;
 
-  constructor(scene: Phaser.Scene, onPause: () => void) {
+  constructor(scene: Phaser.Scene, onPause: () => void, heroId = 'crimson') {
     this.scene = scene;
     this.onPause = onPause;
     this.container = scene.add.container(0, 0).setScrollFactor(0).setDepth(95);
@@ -38,13 +40,28 @@ export class HudOverlay {
     const safeTop = getSafeInsets(scene).top;
     const w = scene.scale.width;
 
-    const portrait = scene.add.image(28, 28 + safeTop, 'hud_portrait').setScale(0.62).setScrollFactor(0);
+    if (heroId === 'crimson') {
+      const portrait = scene.add.image(28, 28 + safeTop, 'hud_portrait').setScale(0.62).setScrollFactor(0);
+      this.container.add(portrait);
+    } else {
+      const def = getHeroDef(heroId);
+      const frameBg = scene.add
+        .rectangle(28, 28 + safeTop, 38, 38, 0x171e32, 0.96)
+        .setStrokeStyle(2, def.rarityColor)
+        .setScrollFactor(0);
+      const texKey = heroSheetTextureKey(heroId, 'idle');
+      const portraitHero = scene.textures.exists(texKey)
+        ? scene.add.image(28, 29 + safeTop, texKey, 0).setDisplaySize(34, 34).setScrollFactor(0)
+        : scene.add.image(28, 28 + safeTop, `ui_icon_${heroId}`).setDisplaySize(32, 32).setScrollFactor(0);
+      this.container.add([frameBg, portraitHero]);
+    }
     const healthBg = scene.add.image(54, 17 + safeTop, 'hud_healthBg').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
     this.healthFill = scene.add.image(54, 17 + safeTop, 'hud_healthFill').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
     this.fillFullWidth = this.healthFill.width;
     const healthFrame = scene.add.image(52, 17 + safeTop, 'hud_healthFrame').setOrigin(0, 0.5).setScale(0.62).setScrollFactor(0);
 
-    const lifeIcon = scene.add.image(62, 39 + safeTop, 'hud_lifeIcon').setScale(0.55).setScrollFactor(0);
+    const lifeKey = heroId !== 'crimson' && scene.textures.exists(`ui_icon_${heroId}`) ? `ui_icon_${heroId}` : 'hud_lifeIcon';
+    const lifeIcon = scene.add.image(62, 39 + safeTop, lifeKey).setDisplaySize(14, 14).setScrollFactor(0);
     this.livesText = scene.add.bitmapText(76, 33 + safeTop, 'font', 'x3').setScale(1.1).setScrollFactor(0);
 
     const webIcon = scene.add.image(116, 39 + safeTop, 'hud_webEnergy').setScale(0.45).setScrollFactor(0);
@@ -78,7 +95,6 @@ export class HudOverlay {
     this.timerText = scene.add.bitmapText(w - 44, 44 + safeTop, 'font', '').setOrigin(1, 0).setScrollFactor(0);
 
     this.container.add([
-      portrait,
       healthBg,
       this.healthFill,
       healthFrame,

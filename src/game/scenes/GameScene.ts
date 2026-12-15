@@ -11,6 +11,8 @@ import { placeCoverBackdrop } from '../config/viewport';
 import { THEMES } from '../config/themes';
 import { getMissionConfig } from '../config/missionConfig';
 import { ensureMissionAnimations, unloadUnusedMissionAssets } from '../systems/MissionAssetLoader';
+import { preloadHeroAssets } from '../systems/HeroAssetLoader';
+import { HeroAbilitySystem } from '../systems/HeroAbilitySystem';
 import { Mission02Downtown } from '../missions/Mission02Downtown';
 import { Mission03Skyline } from '../missions/Mission03Skyline';
 import { Mission04Construction } from '../missions/Mission04Construction';
@@ -21,7 +23,7 @@ import { Mission08Stormy } from '../missions/Mission08Stormy';
 import { Mission09FinalSwing } from '../missions/Mission09FinalSwing';
 import { Mission10Guardian } from '../missions/Mission10Guardian';
 import { loadSave, recordHighScore, unlockAchievement, writeSave } from '../../storage/saveData';
-import { setPlatformCallbacks, triggerHaptic } from '../../platform/capacitorBridge';
+import { setPlatformCallbacks } from '../../platform/capacitorBridge';
 import { AudioManager } from '../systems/AudioManager';
 import { Hero } from '../entities/Hero';
 import { EnemyManager } from '../entities/Enemy';
@@ -36,6 +38,8 @@ export interface GameLaunchData {
   mode: GameMode;
   levelId?: number;
   routeId?: string;
+  heroId?: string;
+  training?: boolean;
 }
 
 const PIXELS_PER_METER = 24;
@@ -47,7 +51,10 @@ export class GameScene extends Phaser.Scene {
 
   private hero!: Hero;
   private webSwinger!: WebSwinger;
+  private abilitySys!: HeroAbilitySystem;
   private enemyMgr!: EnemyManager;
+  private activeHeroId = 'crimson';
+  private trainingMode = false;
   private cityGen: CityGenerator | null = null;
   private mission02: Mission02Downtown | null = null;
   private mission03: Mission03Skyline | null = null;
@@ -81,6 +88,8 @@ export class GameScene extends Phaser.Scene {
 
   init(data?: GameLaunchData): void {
     this.mode = data?.mode ?? 'endless';
+    this.trainingMode = Boolean(data?.training);
+    this.activeHeroId = data?.heroId ?? loadSave().selectedHero;
     this.storyDef =
       this.mode === 'story'
         ? (STORY_LEVELS.find((l) => l.id === (data?.levelId ?? 1)) ?? STORY_LEVELS[0])
@@ -92,6 +101,7 @@ export class GameScene extends Phaser.Scene {
   }
 
   preload(): void {
+    preloadHeroAssets(this, this.activeHeroId);
     const levelId = this.storyDef?.id ?? null;
     unloadUnusedMissionAssets(this, levelId);
     const cfg = levelId ? getMissionConfig(levelId) : undefined;
@@ -282,19 +292,29 @@ export class GameScene extends Phaser.Scene {
     const spawn = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.mission07 ?? this.mission08 ?? this.mission09 ?? this.mission10 ?? this.cityGen)!.getStartingHeroPos();
     this.startX = spawn.x;
     this.startY = spawn.y;
-    this.hero = new Hero(this, spawn.x, spawn.y, save.selectedSkin);
+    this.hero = new Hero(this, spawn.x, spawn.y, save.selectedSkin, this.activeHeroId);
     this.webSwinger = new WebSwinger(this);
+    this.abilitySys = new HeroAbilitySystem(this);
 
-    this.touch = new TouchControls(this, save.settings.controlMode, () => {
-      if (!this.ended) {
-        if (this.paused) this.closeOverlay();
-        else this.openPause();
-      }
-    });
+    this.touch = new TouchControls(
+      this,
+      save.settings.controlMode,
+      () => {
+        if (!this.ended) {
+          if (this.paused) this.closeOverlay();
+          else this.openPause();
+        }
+      },
+      this.activeHeroId,
+    );
 
-    this.hud = new HudOverlay(this, () => {
-      if (!this.ended && !this.paused) this.openPause();
-    });
+    this.hud = new HudOverlay(
+      this,
+      () => {
+        if (!this.ended && !this.paused) this.openPause();
+      },
+      this.activeHeroId,
+    );
 
     const cam = this.cameras.main;
     const viewH = this.scale.height;
@@ -343,31 +363,29 @@ export class GameScene extends Phaser.Scene {
 
     const activeWorld = (this.mission02 ?? this.mission03 ?? this.mission04 ?? this.mission05 ?? this.mission06 ?? this.mission07 ?? this.mission08 ?? this.mission09 ?? this.mission10 ?? this.cityGen)!;
 
-    // Web shoot / attach / release
-    if (input.webJustPressed && !this.hero.isDead() && this.hero.webEnergy >= 8) {
-      const attached = this.webSwinger.tryAttach(
-        this.hero.body,
-        this.hero.getFacing(),
-        activeWorld.getAnchors(),
-      );
-      if (attached) {
-        this.hero.webEnergy = Math.max(0, this.hero.webEnergy - 8);
-        this.swingCombo++;
-        this.runScore += 15 * Math.min(8, this.swingCombo);
-        AudioManager.playSfx('shoot', 0.5);
-        AudioManager.playSfx('attach', 0.48);
-        triggerHaptic('light');
-        this.spawnVfx('fx_web_hit', attached.anchor.x, attached.anchor.y);
+    // Contextual hero movement ability, primary attack & special ability
+    const prevAttached = this.webSwinger.isAttached();
+    this.abilitySys.update(dtMs, this.hero, this.webSwinger, activeWorld.getAnchors(), input);
+    this.touch.setSpecialCooldownPct(this.abilitySys.getSpecialCooldownPct(this.hero));
 
-        const curSave = loadSave();
-        unlockAchievement(curSave, 'first_swing');
-        if (this.swingCombo >= 5) unlockAchievement(curSave, 'combo_5');
-      }
+    if (!prevAttached && this.webSwinger.isAttached()) {
+      this.swingCombo++;
+      this.runScore += 15 * Math.min(8, this.swingCombo);
+      const anchor = this.webSwinger.getAnchor();
+      if (anchor) this.spawnVfx('fx_web_hit', anchor.x, anchor.y);
+      const curSave = loadSave();
+      unlockAchievement(curSave, 'first_swing');
+      if (this.swingCombo >= 5) unlockAchievement(curSave, 'combo_5');
     }
 
-    if (input.webJustReleased && this.webSwinger.isAttached()) {
-      this.webSwinger.detach(this.hero.body, true);
-      AudioManager.playSfx('release', 0.45);
+    for (const hit of this.abilitySys.getActiveHitboxes()) {
+      const struck = this.enemyMgr.hitAt(hit.x, hit.y, hit.radius);
+      if (struck) {
+        hit.consume();
+        this.spawnVfx('fx_impact', struck.x, struck.y);
+        this.runScore += 100;
+        this.showFloatingText(struck.x, struck.y - 16, '+100', 0x56d9f5);
+      }
     }
 
     const moveDir = (input.right ? 1 : 0) - (input.left ? 1 : 0);
@@ -973,6 +991,11 @@ export class GameScene extends Phaser.Scene {
 
   private handleLifeLost(): void {
     if (this.ended) return;
+    if (this.trainingMode) {
+      this.hero.lives = 3;
+      this.hero.respawnAt(this.hero.lastSafePos.x, this.hero.lastSafePos.y);
+      return;
+    }
     this.hero.lives -= 1;
     if (this.hero.lives > 0) {
       this.hero.respawnAt(this.hero.lastSafePos.x, this.hero.lastSafePos.y);
@@ -1299,6 +1322,7 @@ export class GameScene extends Phaser.Scene {
       this.overlayContainer = null;
     }
     this.webSwinger?.destroy();
+    this.abilitySys?.destroy();
     this.cityGen?.destroy();
     this.mission02?.destroy();
     this.mission03?.destroy();

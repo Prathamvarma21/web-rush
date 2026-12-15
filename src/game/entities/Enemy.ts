@@ -120,6 +120,22 @@ export class EnemyManager {
     }
   }
 
+  hitAt(x: number, y: number, radius: number): { x: number; y: number } | null {
+    for (const e of this.list) {
+      if (e.destroyed) continue;
+      const ey = e.kind === 'robot' ? e.sprite.y - 18 : e.sprite.y;
+      const r = e.hitRadius + radius;
+      const dx = x - e.sprite.x;
+      const dy = y - ey;
+      if (dx * dx + dy * dy <= r * r) {
+        e.destroyed = true;
+        e.sprite.setVisible(false);
+        return { x: e.sprite.x, y: ey };
+      }
+    }
+    return null;
+  }
+
   pruneBefore(minX: number): void {
     for (let i = this.list.length - 1; i >= 0; i--) {
       if (this.list[i].maxX < minX) {

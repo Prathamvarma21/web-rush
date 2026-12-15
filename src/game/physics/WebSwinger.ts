@@ -14,10 +14,15 @@ export class WebSwinger {
   private anchor: WebAnchor | null = null;
   private ropeLength = 120;
   private shootTimerMs = 0;
+  private ropeStyle: 'web' | 'elastic' = 'web';
 
   constructor(scene: Phaser.Scene) {
     this.scene = scene;
     this.gfx = scene.add.graphics().setDepth(18);
+  }
+
+  setRopeStyle(style: 'web' | 'elastic'): void {
+    this.ropeStyle = style;
   }
 
   isAttached(): boolean {
@@ -154,6 +159,27 @@ export class WebSwinger {
     const py0 = Math.round(y0);
     const px1 = Math.round(x1);
     const py1 = Math.round(y1);
+
+    if (this.ropeStyle === 'elastic') {
+      // Gear 5 Luffy: thick elastic rubber arm with dark outline & fist at anchor
+      this.gfx.lineStyle(6, 0x10121c, 1);
+      this.gfx.beginPath();
+      this.gfx.moveTo(px0, py0);
+      this.gfx.lineTo(px1, py1);
+      this.gfx.strokePath();
+
+      this.gfx.lineStyle(4, 0xf8f0dc, 1);
+      this.gfx.beginPath();
+      this.gfx.moveTo(px0, py0);
+      this.gfx.lineTo(px1, py1);
+      this.gfx.strokePath();
+
+      this.gfx.fillStyle(0x10121c, 1);
+      this.gfx.fillRect(px1 - 5, py1 - 5, 10, 10);
+      this.gfx.fillStyle(0xf8f0dc, 1);
+      this.gfx.fillRect(px1 - 4, py1 - 4, 8, 8);
+      return;
+    }
 
     // Subtle dark pixel shadow line + crisp white main line (1-2px retro style)
     this.gfx.lineStyle(2, 0xc4e8f2, 0.85);

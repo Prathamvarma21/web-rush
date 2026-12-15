@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { buildDerivedTexturesAndAnims, preloadAllGameAssets } from '../systems/AssetLoader';
+import { preloadMultiverseUiAndEffects } from '../systems/HeroAssetLoader';
 import { enforceMissionPreviewFilters, preloadMissionPreviews } from '../systems/MissionAssetLoader';
 import { hideNativeSplash, initNativePlatform } from '../../platform/capacitorBridge';
 import { AudioManager } from '../systems/AudioManager';
@@ -24,6 +25,7 @@ export class BootScene extends Phaser.Scene {
     });
 
     preloadAllGameAssets(this);
+    preloadMultiverseUiAndEffects(this);
     preloadMissionPreviews(this);
   }
 

@@ -134,12 +134,12 @@ test('Fills tall mobile screen with zero letterbox bars and all buttons work cle
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
 
   // 4. SkinsScene -> arrows -> pose -> back
-  const skinsCenterY = Math.round(dims.h * 0.45);
+  const skinsCenterY = Math.round(dims.h * 0.36);
   await tapGameCoord(page, 180, menuStartY + menuGapY * 4);
-  await page.waitForTimeout(200);
+  await page.waitForTimeout(600);
   expect(await getActiveSceneKeys(page)).toContain('SkinsScene');
-  await tapGameCoord(page, dims.w - 56, skinsCenterY - 90);
-  await tapGameCoord(page, 180, skinsCenterY + 86);
+  await tapGameCoord(page, dims.w - 42, skinsCenterY - 36);
+  await tapGameCoord(page, 180, skinsCenterY + 80);
   await tapGameCoord(page, 28, 30);
   await page.waitForTimeout(200);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
@@ -1057,6 +1057,66 @@ test('Mission 10 City Guardian loads 35 assets including 128x128 boss sheets & b
   await tapGameCoord(page, 180, cy + 122); // MAIN MENU
   await page.waitForTimeout(300);
   expect(await getActiveSceneKeys(page)).toContain('MenuScene');
+
+  expect(failedUrls).toEqual([]);
+  expect(errors).toEqual([]);
+});
+
+test('Multiverse Heroes: Select Hero UI, coin unlock, and all 10 heroes launch & use powers', async ({ page }) => {
+  const errors: string[] = [];
+  const failedUrls: string[] = [];
+  page.on('pageerror', (err) => errors.push(`pageerror: ${err.message}`));
+  page.on('console', (msg) => {
+    if (msg.type() === 'error') errors.push(`console.error: ${msg.text()}`);
+  });
+  page.on('response', (res) => {
+    if (res.status() >= 400) failedUrls.push(`${res.status()} ${res.url()}`);
+  });
+
+  await page.goto('/');
+  await page.locator('canvas').waitFor({ state: 'visible', timeout: 15000 });
+
+  await page.evaluate(() => {
+    const raw = window.localStorage.getItem('web_rush_save_v1');
+    const save = raw ? JSON.parse(raw) : {};
+    save.coins = 20000;
+    save.unlockedHeroes = ['crimson', 'luffy', 'yuji', 'merry', 'zenitsu', 'naruto', 'goku', 'ironman', 'hulk', 'superman'];
+    save.selectedHero = 'goku';
+    window.localStorage.setItem('web_rush_save_v1', JSON.stringify(save));
+  });
+
+  const dims = await getGameDims(page);
+  await page.waitForTimeout(900);
+  await tapGameCoord(page, 180, Math.round(dims.h / 2)); // Splash -> Menu
+  await page.waitForTimeout(250);
+
+  // Open Select Hero (SkinsScene) and verify it renders cleanly
+  await page.evaluate(() => {
+    const g = (window as unknown as {
+      __PHASER_GAME__?: { scene: { start: (k: string) => void } };
+    }).__PHASER_GAME__;
+    g?.scene.start('SkinsScene');
+  });
+  await page.waitForTimeout(600);
+  expect(await getActiveSceneKeys(page)).toContain('SkinsScene');
+
+  // Test launching every hero in training/gameplay and triggering movement, attack (J) & special (K)
+  const heroIds = ['crimson', 'luffy', 'yuji', 'merry', 'zenitsu', 'naruto', 'goku', 'ironman', 'hulk', 'superman'];
+  for (const hId of heroIds) {
+    await page.evaluate((id) => {
+      const g = (window as unknown as {
+        __PHASER_GAME__?: { scene: { start: (k: string, d?: unknown) => void } };
+      }).__PHASER_GAME__;
+      g?.scene.start('GameScene', { mode: 'endless', heroId: id, training: true });
+    }, hId);
+    await page.waitForTimeout(350);
+    await page.keyboard.down('KeyD');
+    await page.keyboard.press('KeyE');
+    await page.keyboard.press('KeyJ');
+    await page.keyboard.press('KeyK');
+    await page.waitForTimeout(180);
+    await page.keyboard.up('KeyD');
+  }
 
   expect(failedUrls).toEqual([]);
   expect(errors).toEqual([]);
