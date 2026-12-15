@@ -117,17 +117,24 @@ export class TouchControls {
     addBtn(104, yBottom, 'ctrl_btnRight', 'right', 1.08);
     addBtn(73, yBottom - 54, 'ctrl_btnUp', 'up', 0.96);
 
-    const abilityTex = this.scene.textures.exists(`ui_icon_${this.heroId}`) ? `ui_icon_${this.heroId}` : 'ctrl_btnWeb';
-    addBtn(w - 106, yBottom, 'ctrl_btnJump', 'jump', 1.02);
+    const abilityTex =
+      this.heroId !== 'crimson' && this.scene.textures.exists(`ui_icon_${this.heroId}`)
+        ? `ui_icon_${this.heroId}`
+        : 'ctrl_btnWeb';
+    addBtn(w - 106, yBottom, 'ctrl_btnJump', 'jump', this.heroId === 'crimson' ? 1.08 : 1.02);
     addBtn(w - 44, yBottom - 16, abilityTex, 'web', abilityTex === 'ctrl_btnWeb' ? 1.15 : 0.95);
 
-    // Primary Attack & Special Ability buttons
-    addBtn(w - 106, yBottom - 58, 'ctrl_btnWeb', 'attack', 0.85);
-    const atkLbl = this.scene.add.bitmapText(w - 106, yBottom - 58, 'font', 'ATK').setOrigin(0.5).setScale(0.75).setScrollFactor(0);
-    addBtn(w - 44, yBottom - 74, 'ctrl_btnWeb', 'special', 0.85);
-    const spLbl = this.scene.add.bitmapText(w - 44, yBottom - 74, 'font', 'SP').setOrigin(0.5).setScale(0.8).setTint(0xffd044).setScrollFactor(0);
-    this.specialCdOverlay = this.scene.add.rectangle(w - 44, yBottom - 74, 34, 34, 0x0b1020, 0.72).setScrollFactor(0).setVisible(false);
-    this.container.add([atkLbl, spLbl, this.specialCdOverlay]);
+    if (this.heroId !== 'crimson') {
+      // Primary Attack & Special Ability buttons (for multiverse heroes 2-10)
+      addBtn(w - 106, yBottom - 58, 'ctrl_btnWeb', 'attack', 0.85);
+      const atkLbl = this.scene.add.bitmapText(w - 106, yBottom - 58, 'font', 'ATK').setOrigin(0.5).setScale(0.75).setScrollFactor(0);
+      addBtn(w - 44, yBottom - 74, 'ctrl_btnWeb', 'special', 0.85);
+      const spLbl = this.scene.add.bitmapText(w - 44, yBottom - 74, 'font', 'SP').setOrigin(0.5).setScale(0.8).setTint(0xffd044).setScrollFactor(0);
+      this.specialCdOverlay = this.scene.add.rectangle(w - 44, yBottom - 74, 34, 34, 0x0b1020, 0.72).setScrollFactor(0).setVisible(false);
+      this.container.add([atkLbl, spLbl, this.specialCdOverlay]);
+    } else {
+      this.specialCdOverlay = null;
+    }
   }
 
   setSpecialCooldownPct(pct: number): void {

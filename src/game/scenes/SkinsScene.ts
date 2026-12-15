@@ -16,7 +16,6 @@ export class SkinsScene extends Phaser.Scene {
   private rarityTxt!: Phaser.GameObjects.BitmapText;
   private descTxt!: Phaser.GameObjects.BitmapText;
   private walletTxt!: Phaser.GameObjects.BitmapText;
-  private statsContainer!: Phaser.GameObjects.Container;
   private actionContainer!: Phaser.GameObjects.Container;
   private centerY = 260;
 
@@ -60,7 +59,7 @@ export class SkinsScene extends Phaser.Scene {
 
     // Dark navy hero showcase panel with steel-blue border & red corner accents
     const panelW = Math.min(340, w - 20);
-    const panelBg = this.add.rectangle(w / 2, this.centerY + 42, panelW, 250, 0x171e32, 0.92).setStrokeStyle(2, 0x40516c);
+    const panelBg = this.add.rectangle(w / 2, this.centerY + 24, panelW, 210, 0x171e32, 0.92).setStrokeStyle(2, 0x40516c);
     const cornerTL = this.add.rectangle(w / 2 - panelW / 2 + 5, this.centerY - 78, 8, 8, 0xe43b43);
     const cornerTR = this.add.rectangle(w / 2 + panelW / 2 - 5, this.centerY - 78, 8, 8, 0xe43b43);
     void panelBg;
@@ -101,7 +100,6 @@ export class SkinsScene extends Phaser.Scene {
       );
     });
 
-    this.statsContainer = this.add.container(0, 0);
     this.actionContainer = this.add.container(0, 0);
     this.refresh();
   }
@@ -130,38 +128,19 @@ export class SkinsScene extends Phaser.Scene {
       this.previewSprite.play(heroAnimName(hero.id, this.previewMode));
     }
 
-    // Stat Bars
-    this.statsContainer.removeAll(true);
-    const statItems: Array<[string, number, number]> = [
-      ['SPD', hero.stats.speed, 0x56d9f5],
-      ['ATK', hero.stats.attack, 0xe43b43],
-      ['MOB', hero.stats.mobility, 0x68ff9a],
-      ['DUR', hero.stats.durability, 0xffd044],
-    ];
-    statItems.forEach(([lbl, val, col], i) => {
-      const colIdx = i % 2;
-      const rowIdx = Math.floor(i / 2);
-      const sx = w / 2 - 125 + colIdx * 134;
-      const sy = this.centerY + 112 + rowIdx * 20;
-      const t = this.add.bitmapText(sx, sy, 'font', lbl).setOrigin(0, 0.5).setScale(0.75);
-      const bg = this.add.rectangle(sx + 34, sy, 74, 8, 0x0c1120).setOrigin(0, 0.5).setStrokeStyle(1, 0x40516c);
-      const fill = this.add.rectangle(sx + 35, sy, Math.round((val / 10) * 72), 6, col).setOrigin(0, 0.5);
-      this.statsContainer.add([t, bg, fill]);
-    });
-
-    // Action Buttons: UNLOCK / EQUIP / EQUIPPED + TRY HERO
+    // Action Buttons: UNLOCK / EQUIP / EQUIPPED (centered)
     this.actionContainer.removeAll(true);
     const unlocked = save.unlockedHeroes.includes(hero.id);
     const equipped = save.selectedHero === hero.id;
-    const actionY = this.centerY + 195;
+    const actionY = this.centerY + 158;
 
     if (equipped) {
-      const badge = this.add.bitmapText(w / 2 - 58, actionY, 'font_big', 'EQUIPPED').setOrigin(0.5).setScale(0.85).setTint(0x68ff9a);
+      const badge = this.add.bitmapText(w / 2, actionY, 'font_big', 'EQUIPPED').setOrigin(0.5).setScale(0.95).setTint(0x68ff9a);
       this.actionContainer.add(badge);
     } else if (unlocked) {
       const btn = createPixelButton(
         this,
-        w / 2 - 58,
+        w / 2,
         actionY,
         'EQUIP',
         () => {
@@ -169,14 +148,14 @@ export class SkinsScene extends Phaser.Scene {
           selectHero(cur, hero.id);
           this.refresh();
         },
-        { scaleX: 0.72, scaleY: 0.82, fontScale: 1.0, tint: 0x68ff9a },
+        { scaleX: 0.95, scaleY: 0.88, fontScale: 1.05, tint: 0x68ff9a },
       );
       this.actionContainer.add(btn);
     } else {
       const canBuy = save.coins >= hero.unlockCost;
       const btn = createPixelButton(
         this,
-        w / 2 - 58,
+        w / 2,
         actionY,
         `UNLOCK (${hero.unlockCost})`,
         () => {
@@ -187,21 +166,9 @@ export class SkinsScene extends Phaser.Scene {
             this.refresh();
           }
         },
-        { scaleX: 0.84, scaleY: 0.82, fontScale: 0.9, tint: canBuy ? 0xffd044 : 0x7a8098 },
+        { scaleX: 1.05, scaleY: 0.88, fontScale: 0.95, tint: canBuy ? 0xffd044 : 0x7a8098 },
       );
       this.actionContainer.add(btn);
     }
-
-    const tryBtn = createPixelButton(
-      this,
-      w / 2 + 68,
-      actionY,
-      'TRY HERO',
-      () => {
-        this.scene.start('GameScene', { mode: 'endless', heroId: hero.id, training: true });
-      },
-      { scaleX: 0.72, scaleY: 0.82, fontScale: 0.95, tint: 0x56d9f5 },
-    );
-    this.actionContainer.add(tryBtn);
   }
 }

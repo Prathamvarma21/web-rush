@@ -162,8 +162,8 @@ export class HeroAbilitySystem {
       }
     }
 
-    // 2. Primary Attack
-    if (input.attackJustPressed && !hero.isDead() && this.attackCooldownMs <= 0) {
+    // 2. Primary Attack (disabled for Crimson Rush to preserve classic 1st hero gameplay)
+    if (hero.heroId !== 'crimson' && input.attackJustPressed && !hero.isDead() && this.attackCooldownMs <= 0) {
       this.attackCooldownMs = 340;
       hero.triggerAttackAnim(260);
       AudioManager.playSfx(def.sfx.attack, 0.55);
@@ -171,8 +171,8 @@ export class HeroAbilitySystem {
       this.performPrimaryAttack(hero);
     }
 
-    // 3. Special Ability
-    if (input.specialJustPressed && !hero.isDead() && this.specialCooldownMs <= 0) {
+    // 3. Special Ability (disabled for Crimson Rush to preserve classic 1st hero gameplay)
+    if (hero.heroId !== 'crimson' && input.specialJustPressed && !hero.isDead() && this.specialCooldownMs <= 0) {
       this.specialCooldownMs = def.specialCooldownMs;
       hero.triggerSpecialAnim(420);
       AudioManager.playSfx(def.sfx.special, 0.65);
