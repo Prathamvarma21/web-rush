@@ -17,7 +17,6 @@ export class SkinsScene extends Phaser.Scene {
   private descTxt!: Phaser.GameObjects.BitmapText;
   private walletTxt!: Phaser.GameObjects.BitmapText;
   private statsContainer!: Phaser.GameObjects.Container;
-  private galleryContainer!: Phaser.GameObjects.Container;
   private actionContainer!: Phaser.GameObjects.Container;
   private centerY = 260;
 
@@ -103,7 +102,6 @@ export class SkinsScene extends Phaser.Scene {
     });
 
     this.statsContainer = this.add.container(0, 0);
-    this.galleryContainer = this.add.container(0, 0);
     this.actionContainer = this.add.container(0, 0);
     this.refresh();
   }
@@ -151,41 +149,11 @@ export class SkinsScene extends Phaser.Scene {
       this.statsContainer.add([t, bg, fill]);
     });
 
-    // 10-Hero Gallery Strip (2 rows x 5 columns)
-    this.galleryContainer.removeAll(true);
-    const galTop = this.centerY + 190;
-    HEROES.forEach((hDef, i) => {
-      const gx = w / 2 + ((i % 5) - 2) * 58;
-      const gy = galTop + Math.floor(i / 5) * 46;
-      const unlocked = save.unlockedHeroes.includes(hDef.id);
-      const equipped = save.selectedHero === hDef.id;
-      const selected = i === this.index;
-
-      const box = this.add
-        .rectangle(gx, gy, 48, 38, 0x171e32, 0.95)
-        .setStrokeStyle(selected ? 2 : 1, equipped ? 0x68ff9a : selected ? 0xffd044 : 0x40516c)
-        .setInteractive({ useHandCursor: true });
-      const iconKey = this.textures.exists(`ui_icon_${hDef.id}`) ? `ui_icon_${hDef.id}` : 'ctrl_btnWeb';
-      const icon = this.add.image(gx, gy - 2, iconKey).setScale(0.55).setAlpha(unlocked ? 1 : 0.45);
-      const tag = this.add
-        .bitmapText(gx, gy + 13, 'font', equipped ? 'EQP' : unlocked ? hDef.id.slice(0, 4).toUpperCase() : `${hDef.unlockCost}`)
-        .setOrigin(0.5)
-        .setScale(0.6)
-        .setTint(equipped ? 0x68ff9a : unlocked ? 0xffffff : 0xffd044);
-
-      box.on('pointerdown', () => {
-        AudioManager.playSfx('click');
-        this.index = i;
-        this.refresh();
-      });
-      this.galleryContainer.add([box, icon, tag]);
-    });
-
     // Action Buttons: UNLOCK / EQUIP / EQUIPPED + TRY HERO
     this.actionContainer.removeAll(true);
     const unlocked = save.unlockedHeroes.includes(hero.id);
     const equipped = save.selectedHero === hero.id;
-    const actionY = galTop + 98;
+    const actionY = this.centerY + 195;
 
     if (equipped) {
       const badge = this.add.bitmapText(w / 2 - 58, actionY, 'font_big', 'EQUIPPED').setOrigin(0.5).setScale(0.85).setTint(0x68ff9a);
